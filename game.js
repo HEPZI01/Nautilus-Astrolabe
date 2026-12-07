@@ -63,6 +63,61 @@
 
   const STORAGE_KEY = 'nautilus_astrolabe_best_score_v1';
 
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    ensureContext() {
+      if (this.muted || typeof window === 'undefined') return null;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!this.ctx) {
+        this.ctx = new Ctx();
+      }
+      if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+
+    playCue(cueName) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      const presets = {
+        ringTick: { type: 'triangle', f0: 420, f1: 380, dur: 0.055, vol: 0.06 },
+        ballast: { type: 'sine', f0: 190, f1: 240, dur: 0.09, vol: 0.08 },
+        lock: { type: 'sine', f0: 523.25, f1: 783.99, dur: 0.24, vol: 0.12 },
+        starSelect: { type: 'sine', f0: 660, f1: 880, dur: 0.11, vol: 0.08 },
+        triangulated: { type: 'triangle', f0: 523.25, f1: 1046.5, dur: 0.35, vol: 0.14 },
+        error: { type: 'sawtooth', f0: 170, f1: 120, dur: 0.22, vol: 0.08 },
+        impact: { type: 'sawtooth', f0: 110, f1: 55, dur: 0.32, vol: 0.15 },
+        frictionSwitch: { type: 'sine', f0: 320, f1: 480, dur: 0.16, vol: 0.09 },
+        victory: { type: 'triangle', f0: 440, f1: 880, dur: 0.45, vol: 0.14 },
+      };
+      const p = presets[cueName] || presets.ringTick;
+      osc.type = p.type;
+      osc.frequency.setValueAtTime(p.f0, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, p.f1), now + p.dur);
+      gain.gain.setValueAtTime(p.vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
+      osc.start(now);
+      osc.stop(now + p.dur);
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+  }
+
   class NautilusEngine {
     constructor(options = {}) {
       this.logicalWidth = options.width || 1280;
@@ -76,6 +131,7 @@
       this.running = false;
       this.bestScore = this.loadBestScore();
       this.dom = options.dom || null;
+      this.sound = new SoundEngine();
       this.environment = this.createEnvironment();
       this.feedbackPulses = [];
       this.statusBanner = { text: '', tone: 'info', timer: 0 };
@@ -151,6 +207,7 @@
       }
       this.frictionState =
         this.frictionState === FRICTION_STATES.HIGH ? FRICTION_STATES.ZERO : FRICTION_STATES.HIGH;
+      if (this.sound) this.sound.playCue('frictionSwitch');
       const profile = this.getFrictionProfile();
       this.showStatusBanner(
         `Room switched to ${profile.label}: ${
@@ -228,6 +285,7 @@
             this.damageGraceTimer = 1.6;
             this.shakeTimer = 0.35;
             this.damageFlash = 0.75;
+            if (this.sound) this.sound.playCue('impact');
             this.spawnFeedbackPulse(node.x, node.y, '#ff5d6c', node.radius * 1.6);
             this.showStatusBanner(
               `Depth crush hit ${node.label}! Hull ${this.hullIntegrity}% — Dodge with I/J/K/L or drag!`,
@@ -689,10 +747,12 @@
       const baseStep = modifiers.shiftKey ? 2 : 10;
       if (lower === 'a') {
         AstrolabeSys.rotateActiveRing(this.rig, -baseStep, { frictionMultiplier: profile.rotationMultiplier });
+        if (this.sound) this.sound.playCue('ringTick');
         return true;
       }
       if (lower === 'd') {
         AstrolabeSys.rotateActiveRing(this.rig, baseStep, { frictionMultiplier: profile.rotationMultiplier });
+        if (this.sound) this.sound.playCue('ringTick');
         return true;
       }
       if (lower === 'i') return this.repositionActiveNode(0, -1);
@@ -703,11 +763,13 @@
       if (lower === 'w') {
         const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
         BallastSys.adjustBallast(chamber, 5);
+        if (this.sound) this.sound.playCue('ballast');
         return true;
       }
       if (lower === 's') {
         const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
         BallastSys.adjustBallast(chamber, -5);
+        if (this.sound) this.sound.playCue('ballast');
         return true;
       }
       if (lower === 'e') {
@@ -742,12 +804,15 @@
         const res = AstrolabeSys.confirmNodeAlignment(activeNode);
         if (res.success && !res.alreadyLocked) {
           this.evaluateIncrementalScoring();
+          if (this.sound) this.sound.playCue('lock');
           this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#4de89f', activeNode.radius * 1.65);
           this.showStatusBanner(`${activeNode.label} locked & aligned! (+250)`, 'success');
         } else if (res.reason === 'chamber-unstable') {
+          if (this.sound) this.sound.playCue('error');
           this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#ff5d6c', activeNode.radius * 1.3);
           this.showStatusBanner('Chamber unstable! Balance ballast with W/S before locking.', 'error');
         } else if (res.reason === 'rings-misaligned') {
+          if (this.sound) this.sound.playCue('error');
           this.showStatusBanner('Align all 3 altitude rings to cyan target notches first.', 'warn');
         }
         return true;
@@ -769,12 +834,16 @@
             const cy = p.y + p.height / 2;
             if (res.validation.valid) {
               this.evaluateIncrementalScoring();
+              if (this.sound) this.sound.playCue('triangulated');
               this.spawnFeedbackPulse(cx, cy, '#4de89f', 180);
               this.showStatusBanner('Celestial bearing triangulated! (+400)', 'success');
             } else {
+              if (this.sound) this.sound.playCue('error');
               this.spawnFeedbackPulse(cx, cy, '#ff5d6c', 140);
               this.showStatusBanner(this.starMap.feedback, 'error');
             }
+          } else if (this.sound) {
+            this.sound.playCue('starSelect');
           }
           return true;
         }
@@ -1693,6 +1762,7 @@
       hudProgressFill: document.getElementById('hud-progress-fill'),
       btnHudPause: document.getElementById('btn-hud-pause'),
       btnHudRestart: document.getElementById('btn-hud-restart'),
+      btnHudMute: document.getElementById('btn-hud-mute'),
       levelCompleteScreen: document.getElementById('level-complete-screen'),
       levelCompleteSummary: document.getElementById('level-complete-summary'),
       btnNextLevel: document.getElementById('btn-next-level'),
@@ -1724,6 +1794,12 @@
     }
     if (dom.btnHudPause) {
       dom.btnHudPause.addEventListener('click', () => engine.togglePause());
+    }
+    if (dom.btnHudMute) {
+      dom.btnHudMute.addEventListener('click', () => {
+        const muted = engine.sound.toggleMute();
+        dom.btnHudMute.textContent = muted ? 'SFX: Off' : 'SFX: On';
+      });
     }
     if (dom.btnHudRestart) {
       dom.btnHudRestart.addEventListener('click', () => engine.restartLevel());

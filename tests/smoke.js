@@ -251,5 +251,13 @@ suite.test('Mouse pointer drag adjusts ballast gauge and rotates altitude ring',
   assert.notStrictEqual(node.rings[0].angle, startAngle);
 });
 
+suite.test('SoundEngine operates safely in headless Node and toggles mute', ({ assert }) => {
+  const engine = new NautilusEngine();
+  assert.strictEqual(engine.sound.muted, false);
+  engine.sound.playCue('ringTick');
+  assert.strictEqual(engine.sound.toggleMute(), true);
+  assert.strictEqual(engine.sound.toggleMute(), false);
+});
+
 const result = suite.run();
 module.exports = result;
