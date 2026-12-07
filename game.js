@@ -344,10 +344,48 @@
       if (this.dom.welcomeScreen) {
         this.dom.welcomeScreen.classList.toggle('hidden', this.state !== GAME_STATES.WELCOME);
       }
+      if (this.dom.levelCompleteScreen) {
+        this.dom.levelCompleteScreen.classList.toggle('hidden', this.state !== GAME_STATES.LEVEL_COMPLETE);
+      }
+      if (this.dom.levelCompleteSummary && this.state === GAME_STATES.LEVEL_COMPLETE) {
+        this.dom.levelCompleteSummary.textContent =
+          `Sector ${this.currentLevelName} cleared with ${Math.ceil(this.timeRemaining)}s remaining! Current Score: ${Math.floor(this.score)}`;
+      }
       if (this.dom.welcomeBestScore) {
         this.dom.welcomeBestScore.textContent = String(Math.floor(this.bestScore));
       }
       this.updateHudDom();
+    }
+
+    checkLevelCompletion() {
+      const allNodesLocked = AstrolabeSys.areAllNodesLocked ? AstrolabeSys.areAllNodesLocked(this.rig) : false;
+      const allChambersStable =
+        this.ballastSystem && this.ballastSystem.chambers
+          ? this.ballastSystem.chambers.every((c) => c.stabilized)
+          : false;
+      const starsDone = Boolean(this.starMap && this.starMap.triangulated);
+      if (allNodesLocked && allChambersStable && starsDone) {
+        const timeBonus = Math.round(this.timeRemaining * 5);
+        this.awardPoints(timeBonus, 'timeBonus');
+        const totalLevels = LevelCatalogSys.getLevelCount ? LevelCatalogSys.getLevelCount() : 1;
+        if (this.currentLevelIndex < totalLevels - 1) {
+          this.setState(GAME_STATES.LEVEL_COMPLETE);
+        } else {
+          this.setState(GAME_STATES.VICTORY);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    advanceToNextLevel() {
+      const nextIdx = this.currentLevelIndex + 1;
+      if (this.loadLevel(nextIdx)) {
+        this.setState(GAME_STATES.PLAYING);
+        return true;
+      }
+      this.setState(GAME_STATES.VICTORY);
+      return false;
     }
 
     togglePause() {
@@ -507,6 +545,9 @@
         this.timeRemaining = Math.max(0, this.timeRemaining - clampedDt);
         this.evaluateIncrementalScoring();
         this.computeMissionProgress();
+        if (this.checkLevelCompletion()) {
+          return;
+        }
         if (this.timeRemaining <= 0) {
           this.triggerGameOver('Dawn broke over the trench before triangulation completed.');
         }
@@ -1070,6 +1111,10 @@
       hudProgressFill: document.getElementById('hud-progress-fill'),
       btnHudPause: document.getElementById('btn-hud-pause'),
       btnHudRestart: document.getElementById('btn-hud-restart'),
+      levelCompleteScreen: document.getElementById('level-complete-screen'),
+      levelCompleteSummary: document.getElementById('level-complete-summary'),
+      btnNextLevel: document.getElementById('btn-next-level'),
+      btnLevelRestart: document.getElementById('btn-level-restart'),
     };
     const engine = new NautilusEngine({ canvas, dom });
     if (dom.btnStartMission) {
@@ -1080,6 +1125,12 @@
     }
     if (dom.btnHudPause) {
       dom.btnHudPause.addEventListener('click', () => engine.togglePause());
+    }
+    if (dom.btnNextLevel) {
+      dom.btnNextLevel.addEventListener('click', () => engine.advanceToNextLevel());
+    }
+    if (dom.btnLevelRestart) {
+      dom.btnLevelRestart.addEventListener('click', () => engine.startNewMission(false));
     }
     window.addEventListener('keydown', (evt) => {
       if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {

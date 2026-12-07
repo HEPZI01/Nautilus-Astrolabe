@@ -1,0 +1,50 @@
+'use strict';
+
+const { createSuite } = require('./harness.js');
+const Astrolabe = require('../astrolabe.js');
+const Ballast = require('../ballast.js');
+const Triangulation = require('../triangulation.js');
+const { GAME_STATES, NautilusEngine } = require('../game.js');
+
+const suite = createSuite('Level Progression & State Tests');
+
+function solveCurrentLevel(engine) {
+  for (const chamber of engine.ballastSystem.chambers) {
+    Ballast.setBallastLevel(chamber, chamber.targetBallast);
+  }
+  Ballast.syncChambersToNodes(engine.ballastSystem, engine.rig);
+  for (const node of engine.rig.nodes) {
+    for (const ring of node.rings) {
+      ring.angle = ring.targetAngle;
+      Astrolabe.evaluateRingAlignment(ring);
+    }
+    Astrolabe.confirmNodeAlignment(node);
+  }
+  const req = engine.starMap.requiredStarIds;
+  for (const id of req) {
+    Triangulation.selectStar(engine.starMap, id);
+  }
+}
+
+suite.test('Completing Level 1 awards time bonus and concludes sector', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  solveCurrentLevel(engine);
+  engine.update(0.05);
+  assert.ok(engine.score > 1000);
+  assert.ok(
+    engine.state === GAME_STATES.LEVEL_COMPLETE || engine.state === GAME_STATES.VICTORY,
+    `Expected LEVEL_COMPLETE or VICTORY, got ${engine.state}`
+  );
+});
+
+suite.test('Timer expiration transitions engine to GAME_OVER', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.timeRemaining = 0.05;
+  engine.update(0.1);
+  assert.strictEqual(engine.state, GAME_STATES.GAME_OVER);
+});
+
+const result = suite.run();
+module.exports = result;
