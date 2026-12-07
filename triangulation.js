@@ -27,18 +27,27 @@
           { id: 'rigel', name: 'Rigel', ra: '05h 14m', dec: '-08°', nx: 0.72, ny: 0.8, magnitude: 1.2 },
         ];
 
-    return {
+    const requiredStarIds = config.requiredStarIds || ['polaris', 'vega', 'altair'];
+    const map = {
       panel: config.panel || { x: 890, y: 120, width: 350, height: 320 },
       stars,
       selectedStarIds: [],
-      requiredStarIds: config.requiredStarIds || ['polaris', 'vega', 'altair'],
-      targetBearing: Number.isFinite(config.targetBearing) ? config.targetBearing : 122,
+      requiredStarIds,
+      targetBearing: Number.isFinite(config.targetBearing) ? config.targetBearing : 0,
       bearingTolerance: Number.isFinite(config.bearingTolerance) ? config.bearingTolerance : 12,
       currentBearing: null,
       triangulated: false,
       feedback: 'Select 3 celestial beacons to triangulate.',
       feedbackTone: 'neutral',
     };
+
+    if (!Number.isFinite(config.targetBearing)) {
+      const reqStars = requiredStarIds.map((id) => getStarById(map, id)).filter(Boolean);
+      const computed = calculateTriangleBearing(reqStars);
+      map.targetBearing = computed !== null ? Math.round(computed) : 0;
+    }
+
+    return map;
   }
 
   function getStarById(starMap, id) {
@@ -83,6 +92,89 @@
     return Math.round(diff * 10) / 10;
   }
 
+  function clearStarSelection(starMap) {
+    if (!starMap) return;
+    starMap.selectedStarIds = [];
+    starMap.currentBearing = null;
+    if (!starMap.triangulated) {
+      starMap.feedback = 'Select 3 celestial beacons to triangulate.';
+      starMap.feedbackTone = 'neutral';
+    }
+  }
+
+  function validateTriangulation(starMap) {
+    if (!starMap || starMap.selectedStarIds.length < 3) {
+      return { valid: false, reason: 'incomplete' };
+    }
+    const selectedStars = starMap.selectedStarIds.map((id) => getStarById(starMap, id)).filter(Boolean);
+    const bearing = calculateTriangleBearing(selectedStars);
+    starMap.currentBearing = bearing;
+
+    const reqSet = new Set(starMap.requiredStarIds);
+    const allRequiredMatched =
+      starMap.requiredStarIds.length === 3 &&
+      starMap.selectedStarIds.every((id) => reqSet.has(id));
+    const delta = bearingDifference(bearing, starMap.targetBearing);
+    const withinBearing = delta <= starMap.bearingTolerance;
+
+    if (allRequiredMatched && withinBearing) {
+      starMap.triangulated = true;
+      starMap.feedback = `Bearing locked at ${Math.round(bearing)}°! Constellation aligned.`;
+      starMap.feedbackTone = 'success';
+      return { valid: true, bearing, delta };
+    }
+
+    starMap.triangulated = false;
+    starMap.feedback = `Wrong bearing (${Math.round(bearing)}° vs ${starMap.targetBearing}°). Re-select stars.`;
+    starMap.feedbackTone = 'error';
+    return { valid: false, reason: allRequiredMatched ? 'bearing-order' : 'wrong-stars', bearing, delta };
+  }
+
+  function selectStar(starMap, starId) {
+    if (!starMap || starMap.triangulated) return { changed: false };
+    const star = getStarById(starMap, starId);
+    if (!star) return { changed: false };
+
+    const existingIdx = starMap.selectedStarIds.indexOf(starId);
+    if (existingIdx !== -1) {
+      starMap.selectedStarIds.splice(existingIdx, 1);
+      starMap.currentBearing = null;
+      starMap.feedback = `Selected ${starMap.selectedStarIds.length}/3 beacons.`;
+      starMap.feedbackTone = 'neutral';
+      return { changed: true, action: 'deselected' };
+    }
+
+    if (starMap.selectedStarIds.length >= 3) {
+      starMap.selectedStarIds = [starId];
+      starMap.currentBearing = null;
+      starMap.feedback = 'Selected 1/3 beacons.';
+      starMap.feedbackTone = 'neutral';
+      return { changed: true, action: 'reset-and-selected' };
+    }
+
+    starMap.selectedStarIds.push(starId);
+    if (starMap.selectedStarIds.length < 3) {
+      starMap.feedback = `Selected ${starMap.selectedStarIds.length}/3 beacons.`;
+      starMap.feedbackTone = 'neutral';
+      return { changed: true, action: 'selected' };
+    }
+
+    const validation = validateTriangulation(starMap);
+    return { changed: true, action: 'validated', validation };
+  }
+
+  function findStarAtPoint(starMap, x, y, hitRadius = 18) {
+    if (!starMap) return null;
+    for (const star of starMap.stars) {
+      const pos = getStarCanvasPosition(starMap, star);
+      const dist = Math.hypot(x - pos.x, y - pos.y);
+      if (dist <= hitRadius) {
+        return star;
+      }
+    }
+    return null;
+  }
+
   return {
     createStarMap,
     getStarById,
@@ -91,5 +183,9 @@
     calculateBearing,
     calculateTriangleBearing,
     bearingDifference,
+    clearStarSelection,
+    validateTriangulation,
+    selectStar,
+    findStarAtPoint,
   };
 });

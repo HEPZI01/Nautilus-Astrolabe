@@ -214,6 +214,20 @@
       return false;
     }
 
+    handlePointerClick(logicalX, logicalY) {
+      if (this.state !== GAME_STATES.PLAYING && this.state !== GAME_STATES.TUTORIAL) {
+        return false;
+      }
+      if (this.starMap && TriangulationSys.findStarAtPoint) {
+        const hitStar = TriangulationSys.findStarAtPoint(this.starMap, logicalX, logicalY);
+        if (hitStar) {
+          TriangulationSys.selectStar(this.starMap, hitStar.id);
+          return true;
+        }
+      }
+      return false;
+    }
+
     resize(displayWidth, displayHeight, dpr = 1) {
       if (!this.canvas || !this.ctx) return;
       const scale = Math.min(Math.max(dpr, 1), 2);
@@ -531,6 +545,37 @@
       const curText = this.starMap.currentBearing !== null ? `${Math.round(this.starMap.currentBearing)}°` : '--';
       ctx.fillText(`Target: ${this.starMap.targetBearing}° | Cur: ${curText}`, p.x + p.width - 14, p.y + 22);
 
+      // Draw connecting lines between selected stars
+      if (this.starMap.selectedStarIds.length >= 2) {
+        ctx.save();
+        ctx.strokeStyle = this.starMap.triangulated
+          ? '#4de89f'
+          : this.starMap.feedbackTone === 'error'
+          ? '#ff5d6c'
+          : '#18e0d8';
+        ctx.lineWidth = 2;
+        const pts = this.starMap.selectedStarIds
+          .map((id) => TriangulationSys.getStarById(this.starMap, id))
+          .filter(Boolean)
+          .map((s) => TriangulationSys.getStarCanvasPosition(this.starMap, s));
+        ctx.beginPath();
+        pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        if (pts.length === 3) {
+          ctx.closePath();
+          ctx.fillStyle = this.starMap.triangulated
+            ? 'rgba(77, 232, 159, 0.12)'
+            : this.starMap.feedbackTone === 'error'
+            ? 'rgba(255, 93, 108, 0.1)'
+            : 'rgba(24, 224, 216, 0.08)';
+          ctx.fill();
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Draw stars and coordinates
       for (const star of this.starMap.stars) {
         const pos = TriangulationSys.getStarCanvasPosition(this.starMap, star);
@@ -655,6 +700,12 @@
       if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {
         evt.preventDefault();
       }
+    });
+    canvas.addEventListener('click', (evt) => {
+      const rect = canvas.getBoundingClientRect();
+      const lx = ((evt.clientX - rect.left) / (rect.width || 1)) * engine.logicalWidth;
+      const ly = ((evt.clientY - rect.top) / (rect.height || 1)) * engine.logicalHeight;
+      engine.handlePointerClick(lx, ly);
     });
     engine.syncDomOverlays();
     const syncSize = () => {
