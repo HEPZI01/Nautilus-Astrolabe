@@ -84,6 +84,14 @@
       this.currentObjective = '';
       this.frictionSwitchEnabled = false;
       this.frictionState = FRICTION_STATES.HIGH;
+      this.hazardsEnabled = false;
+      this.hazards = [];
+      this.hazardCycleTimer = 0;
+      this.hazardPhase = 'WARNING'; // WARNING -> ACTIVE -> RECOVERY
+      this.hullIntegrity = 100;
+      this.maxHullIntegrity = 100;
+      this.damageGraceTimer = 0;
+      this.hazardHitsTaken = 0;
       this.levelDuration = 180;
       this.timeRemaining = 180;
       this.failureReason = '';
@@ -107,6 +115,13 @@
       this.currentObjective = cfg.objective;
       this.frictionSwitchEnabled = Boolean(cfg.frictionSwitchEnabled);
       this.frictionState = cfg.initialFriction || FRICTION_STATES.HIGH;
+      this.hazardsEnabled = Boolean(cfg.hazardsEnabled);
+      this.hazards = (cfg.hazards || []).map((h) => ({ ...h }));
+      this.hazardCycleTimer = 0;
+      this.hazardPhase = this.hazardsEnabled ? 'WARNING' : 'RECOVERY';
+      this.hullIntegrity = 100;
+      this.damageGraceTimer = 0;
+      this.hazardHitsTaken = 0;
       this.levelDuration = cfg.timeLimit;
       this.timeRemaining = cfg.timeLimit;
       this.rig = AstrolabeSys.createAstrolabeRig(cfg.nodes);
@@ -141,6 +156,52 @@
         'info'
       );
       return true;
+    }
+
+    updateHazards(dt) {
+      if (!this.hazardsEnabled || this.hazards.length === 0) return;
+      if (this.damageGraceTimer > 0) {
+        this.damageGraceTimer = Math.max(0, this.damageGraceTimer - dt);
+      }
+
+      // Cycle: WARNING (1.8s) -> ACTIVE (5.5s) -> RECOVERY (3.2s)
+      this.hazardCycleTimer += dt;
+      if (this.hazardPhase === 'WARNING' && this.hazardCycleTimer >= 1.8) {
+        this.hazardPhase = 'ACTIVE';
+        this.hazardCycleTimer = 0;
+      } else if (this.hazardPhase === 'ACTIVE' && this.hazardCycleTimer >= 5.5) {
+        this.hazardPhase = 'RECOVERY';
+        this.hazardCycleTimer = 0;
+      } else if (this.hazardPhase === 'RECOVERY' && this.hazardCycleTimer >= 3.2) {
+        this.hazardPhase = 'WARNING';
+        this.hazardCycleTimer = 0;
+      }
+
+      // Move depth-gradient fronts during WARNING/ACTIVE
+      if (this.hazardPhase !== 'RECOVERY') {
+        const speedFactor = this.hazardPhase === 'WARNING' ? 0.2 : 1.0;
+        for (const h of this.hazards) {
+          if (h.axis === 'y') {
+            h.y += h.vy * speedFactor * dt;
+            if (h.y < h.minPos) {
+              h.y = h.minPos;
+              h.vy = Math.abs(h.vy);
+            } else if (h.y > h.maxPos) {
+              h.y = h.maxPos;
+              h.vy = -Math.abs(h.vy);
+            }
+          } else {
+            h.x += h.vx * speedFactor * dt;
+            if (h.x < h.minPos) {
+              h.x = h.minPos;
+              h.vx = Math.abs(h.vx);
+            } else if (h.x > h.maxPos) {
+              h.x = h.maxPos;
+              h.vx = -Math.abs(h.vx);
+            }
+          }
+        }
+      }
     }
 
     repositionActiveNode(dxDir, dyDir) {
@@ -629,6 +690,7 @@
       }
       if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL) {
         this.timeRemaining = Math.max(0, this.timeRemaining - clampedDt);
+        this.updateHazards(clampedDt);
         this.evaluateIncrementalScoring();
         this.computeMissionProgress();
         if (this.checkLevelCompletion()) {
@@ -1034,6 +1096,64 @@
       ctx.restore();
     }
 
+    renderHazards(ctx) {
+      if (!this.hazardsEnabled || this.hazards.length === 0) return;
+      ctx.save();
+      for (const h of this.hazards) {
+        if (this.hazardPhase === 'RECOVERY') {
+          ctx.strokeStyle = 'rgba(77, 232, 159, 0.28)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 8]);
+          ctx.strokeRect(h.x, h.y, h.width, h.height);
+        } else if (this.hazardPhase === 'WARNING') {
+          const pulse = 0.25 + 0.2 * Math.sin(this.elapsedTime * 10);
+          ctx.fillStyle = `rgba(255, 196, 61, ${pulse})`;
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.fillRect(h.x, h.y, h.width, h.height);
+          ctx.strokeRect(h.x, h.y, h.width, h.height);
+        } else {
+          ctx.fillStyle = 'rgba(255, 68, 92, 0.36)';
+          ctx.strokeStyle = '#ff5d6c';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([]);
+          ctx.fillRect(h.x, h.y, h.width, h.height);
+          ctx.strokeRect(h.x, h.y, h.width, h.height);
+        }
+      }
+
+      // Hull integrity & phase indicator bar
+      const statusX = 890;
+      const statusY = 540;
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(4, 16, 30, 0.9)';
+      ctx.strokeStyle = this.hullIntegrity <= 35 ? '#ff5d6c' : 'rgba(212, 168, 79, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.fillRect(statusX, statusY, 350, 58);
+      ctx.strokeRect(statusX, statusY, 350, 58);
+
+      ctx.fillStyle =
+        this.hazardPhase === 'ACTIVE' ? '#ff6d7a' : this.hazardPhase === 'WARNING' ? '#ffd166' : '#4de89f';
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      const phaseLabel =
+        this.hazardPhase === 'RECOVERY'
+          ? 'DEPTH RECOVERY WINDOW (SAFE)'
+          : this.hazardPhase === 'WARNING'
+          ? 'WARNING: DEPTH GRADIENT FORMING'
+          : 'CRUSHING DEPTH GRADIENT ACTIVE!';
+      ctx.fillText(phaseLabel, statusX + 12, statusY + 20);
+
+      ctx.fillStyle = '#cbe7f2';
+      ctx.fillText(`HULL INTEGRITY: ${Math.max(0, Math.round(this.hullIntegrity))}%`, statusX + 12, statusY + 42);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(statusX + 175, statusY + 32, 160, 10);
+      ctx.fillStyle = this.hullIntegrity > 50 ? '#4de89f' : this.hullIntegrity > 25 ? '#ffd166' : '#ff5d6c';
+      ctx.fillRect(statusX + 175, statusY + 32, (Math.max(0, this.hullIntegrity) / 100) * 160, 10);
+      ctx.restore();
+    }
+
     renderFrictionSwitchPanel(ctx) {
       const px = 890;
       const py = 462;
@@ -1148,6 +1268,7 @@
 
       if (this.state !== GAME_STATES.WELCOME) {
         this.renderObjectiveStrip(ctx);
+        this.renderHazards(ctx);
         this.renderAstrolabeRig(ctx);
         this.renderBallastChambers(ctx);
         this.renderStarMap(ctx);

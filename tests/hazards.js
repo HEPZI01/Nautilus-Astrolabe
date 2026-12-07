@@ -36,5 +36,17 @@ suite.test('ZERO friction increases node movement step and reduces stability', (
   assert.ok(zeroStep > highStep, `Expected zero-friction step (${zeroStep}) > high-friction (${highStep})`);
 });
 
+suite.test('Crushing depth hazards cycle through WARNING, ACTIVE, and RECOVERY phases', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.loadLevel(1);
+  assert.strictEqual(engine.hazardsEnabled, true);
+  assert.strictEqual(engine.hazardPhase, 'WARNING');
+  for (let i = 0; i < 20; i++) engine.update(0.1);
+  assert.strictEqual(engine.hazardPhase, 'ACTIVE');
+  for (let i = 0; i < 60; i++) engine.update(0.1);
+  assert.strictEqual(engine.hazardPhase, 'RECOVERY');
+});
+
 const result = suite.run();
 module.exports = result;
