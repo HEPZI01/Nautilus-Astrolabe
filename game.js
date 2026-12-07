@@ -645,8 +645,10 @@
         }
         const totalLevels = LevelCatalogSys.getLevelCount ? LevelCatalogSys.getLevelCount() : 1;
         if (this.currentLevelIndex < totalLevels - 1) {
+          if (this.sound) this.sound.playCue('lock');
           this.setState(GAME_STATES.LEVEL_COMPLETE);
         } else {
+          if (this.sound) this.sound.playCue('victory');
           this.setState(GAME_STATES.VICTORY);
         }
         return true;
