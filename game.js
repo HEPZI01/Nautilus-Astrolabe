@@ -63,6 +63,72 @@
       this.starMap = TriangulationSys.createStarMap ? TriangulationSys.createStarMap() : null;
       this.feedbackPulses = [];
       this.statusBanner = { text: '', tone: 'info', timer: 0 };
+      this.currentLevelIndex = 0;
+      this.currentLevelName = '1 · Abyssal Observatory';
+      this.timeRemaining = 180;
+      this.score = 0;
+      this.missionProgress = 0;
+    }
+
+    getHudSnapshot() {
+      const node = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
+      const chamber = node && BallastSys.getChamberForNode ? BallastSys.getChamberForNode(this.ballastSystem, node) : null;
+      const alignInfo = node && AstrolabeSys.evaluateNodeAlignment ? AstrolabeSys.evaluateNodeAlignment(node) : { alignedCount: 0, totalRings: 3 };
+      return {
+        levelLabel: this.currentLevelName,
+        nodeLabel: node ? node.label : '--',
+        ringsText: `${alignInfo.alignedCount} / ${alignInfo.totalRings}${node && node.locked ? ' (LOCKED)' : ''}`,
+        ballastText: chamber ? `${Math.round(chamber.ballastLevel)}% (${chamber.stabilized ? 'Stable' : 'Adjust'})` : '--',
+        pressureText: chamber ? `${chamber.pressure} / ${chamber.targetPressure} atm` : '--',
+        pressureWarn: Boolean(chamber && chamber.warning),
+        bearingText: this.starMap
+          ? this.starMap.triangulated
+            ? `${Math.round(this.starMap.currentBearing || this.starMap.targetBearing)}° LOCKED`
+            : `Target ${this.starMap.targetBearing}°`
+          : '--',
+        bearingOk: Boolean(this.starMap && this.starMap.triangulated),
+        timeRemaining: this.timeRemaining,
+        score: Math.floor(this.score),
+        progressPercent: Math.round(this.missionProgress * 100),
+      };
+    }
+
+    formatTime(seconds) {
+      const s = Math.max(0, Math.ceil(seconds));
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    updateHudDom() {
+      if (!this.dom || !this.dom.hudBar) return;
+      const showHud = this.state !== GAME_STATES.WELCOME;
+      this.dom.hudBar.classList.toggle('hidden', !showHud);
+      if (!showHud) return;
+
+      const snap = this.getHudSnapshot();
+      if (this.dom.hudLevel) this.dom.hudLevel.textContent = snap.levelLabel;
+      if (this.dom.hudNode) this.dom.hudNode.textContent = snap.nodeLabel;
+      if (this.dom.hudRings) this.dom.hudRings.textContent = snap.ringsText;
+      if (this.dom.hudBallast) this.dom.hudBallast.textContent = snap.ballastText;
+      if (this.dom.hudPressure) {
+        this.dom.hudPressure.textContent = snap.pressureText;
+        this.dom.hudPressure.classList.toggle('warn', snap.pressureWarn);
+      }
+      if (this.dom.hudBearing) {
+        this.dom.hudBearing.textContent = snap.bearingText;
+        this.dom.hudBearing.classList.toggle('ok', snap.bearingOk);
+      }
+      if (this.dom.hudTimer) {
+        this.dom.hudTimer.textContent = this.formatTime(snap.timeRemaining);
+        this.dom.hudTimer.classList.toggle('warn', snap.timeRemaining <= 25);
+      }
+      if (this.dom.hudScore) this.dom.hudScore.textContent = String(snap.score);
+      if (this.dom.hudProgressPct) this.dom.hudProgressPct.textContent = `${snap.progressPercent}%`;
+      if (this.dom.hudProgressFill) this.dom.hudProgressFill.style.width = `${snap.progressPercent}%`;
+      if (this.dom.btnHudPause) {
+        this.dom.btnHudPause.textContent = this.state === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
+      }
     }
 
     spawnFeedbackPulse(x, y, color = '#4de89f', maxRadius = 155) {
@@ -164,6 +230,16 @@
       if (this.dom.welcomeBestScore) {
         this.dom.welcomeBestScore.textContent = String(Math.floor(this.bestScore));
       }
+      this.updateHudDom();
+    }
+
+    togglePause() {
+      if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL) {
+        this._stateBeforePause = this.state;
+        this.setState(GAME_STATES.PAUSED);
+      } else if (this.state === GAME_STATES.PAUSED) {
+        this.setState(this._stateBeforePause || GAME_STATES.PLAYING);
+      }
     }
 
     startNewMission(withTutorial = false) {
@@ -171,13 +247,16 @@
     }
 
     handleKeyDown(key) {
+      const lower = String(key).toLowerCase();
+      if (lower === 'p') {
+        this.togglePause();
+        return true;
+      }
       if (this.state !== GAME_STATES.PLAYING && this.state !== GAME_STATES.TUTORIAL) {
         return false;
       }
       const activeNode = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
       if (!activeNode) return false;
-
-      const lower = String(key).toLowerCase();
       if (lower === 'a') {
         AstrolabeSys.rotateActiveRing(this.rig, -10);
         return true;
@@ -300,6 +379,7 @@
       if (this.statusBanner.timer > 0) {
         this.statusBanner.timer = Math.max(0, this.statusBanner.timer - clampedDt);
       }
+      this.updateHudDom();
     }
 
     renderEnvironment(ctx) {
@@ -765,6 +845,19 @@
       welcomeBestScore: document.getElementById('welcome-best-score'),
       btnStartMission: document.getElementById('btn-start-mission'),
       btnStartTutorial: document.getElementById('btn-start-tutorial'),
+      hudBar: document.getElementById('hud-bar'),
+      hudLevel: document.getElementById('hud-level'),
+      hudNode: document.getElementById('hud-node'),
+      hudRings: document.getElementById('hud-rings'),
+      hudBallast: document.getElementById('hud-ballast'),
+      hudPressure: document.getElementById('hud-pressure'),
+      hudBearing: document.getElementById('hud-bearing'),
+      hudTimer: document.getElementById('hud-timer'),
+      hudScore: document.getElementById('hud-score'),
+      hudProgressPct: document.getElementById('hud-progress-pct'),
+      hudProgressFill: document.getElementById('hud-progress-fill'),
+      btnHudPause: document.getElementById('btn-hud-pause'),
+      btnHudRestart: document.getElementById('btn-hud-restart'),
     };
     const engine = new NautilusEngine({ canvas, dom });
     if (dom.btnStartMission) {
@@ -772,6 +865,9 @@
     }
     if (dom.btnStartTutorial) {
       dom.btnStartTutorial.addEventListener('click', () => engine.startNewMission(true));
+    }
+    if (dom.btnHudPause) {
+      dom.btnHudPause.addEventListener('click', () => engine.togglePause());
     }
     window.addEventListener('keydown', (evt) => {
       if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {

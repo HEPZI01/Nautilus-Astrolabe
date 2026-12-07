@@ -8,6 +8,56 @@
 </head>
 <body>
   <div id="app-shell">
+    <header id="hud-bar" class="hud-bar hidden" aria-label="Game Telemetry HUD">
+      <div class="hud-group">
+        <div class="hud-cell">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value">1 · Abyssal Observatory</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">NODE</span>
+          <span id="hud-node" class="hud-value">Observatory West</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">RINGS</span>
+          <span id="hud-rings" class="hud-value">0 / 3</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">BALLAST</span>
+          <span id="hud-ballast" class="hud-value">32%</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">PRESSURE</span>
+          <span id="hud-pressure" class="hud-value">180 atm</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">STAR BEARING</span>
+          <span id="hud-bearing" class="hud-value">Pending</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-cell">
+          <span class="hud-label">DAWN TIMER</span>
+          <span id="hud-timer" class="hud-value">03:00</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-cell hud-progress-cell">
+          <span class="hud-label">PROGRESS <strong id="hud-progress-pct">0%</strong></span>
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-hud-pause" class="btn-hud" type="button" title="Pause (P)">Pause</button>
+          <button id="btn-hud-restart" class="btn-hud" type="button" title="Restart (R)">Restart</button>
+        </div>
+      </div>
+    </header>
+
     <main id="stage-wrap">
       <canvas id="game-canvas" width="1280" height="760" aria-label="Nautilus Astrolabe Game Canvas"></canvas>
 

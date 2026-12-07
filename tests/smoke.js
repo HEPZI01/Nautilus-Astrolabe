@@ -121,5 +121,18 @@ suite.test('Alignment feedback spawns pulses and updates status banner', ({ asse
   assert.strictEqual(engine.feedbackPulses.length, 0);
 });
 
+suite.test('HUD snapshot formats telemetry and pause state toggles', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  const snap = engine.getHudSnapshot();
+  assert.strictEqual(snap.levelLabel, '1 · Abyssal Observatory');
+  assert.ok(snap.nodeLabel.includes('Observatory'));
+  assert.strictEqual(engine.formatTime(125), '02:05');
+  engine.togglePause();
+  assert.strictEqual(engine.state, GAME_STATES.PAUSED);
+  engine.togglePause();
+  assert.strictEqual(engine.state, GAME_STATES.PLAYING);
+});
+
 const result = suite.run();
 module.exports = result;
