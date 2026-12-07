@@ -23,5 +23,14 @@ suite.test('NautilusEngine transitions from WELCOME to TUTORIAL and PLAYING', ({
   assert.strictEqual(engine.state, GAME_STATES.PLAYING);
 });
 
+suite.test('NautilusEngine updates abyssal trench environment particles and bubbles', ({ assert }) => {
+  const engine = new NautilusEngine();
+  assert.ok(engine.environment.bubbles.length >= 30);
+  assert.ok(engine.environment.vents.length >= 3);
+  const firstBubbleY = engine.environment.bubbles[0].y;
+  engine.update(0.1);
+  assert.notStrictEqual(engine.environment.bubbles[0].y, firstBubbleY);
+});
+
 const result = suite.run();
 module.exports = result;

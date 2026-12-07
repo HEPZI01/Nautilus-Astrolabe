@@ -32,6 +32,60 @@
       this.running = false;
       this.bestScore = this.loadBestScore();
       this.dom = options.dom || null;
+      this.environment = this.createEnvironment();
+    }
+
+    createEnvironment() {
+      const bubbles = [];
+      for (let i = 0; i < 42; i++) {
+        bubbles.push({
+          x: ((i * 197) % 1240) + 20,
+          y: ((i * 113) % 720) + 20,
+          radius: 1.5 + (i % 5) * 1.1,
+          speedY: 16 + (i % 7) * 6,
+          driftPhase: i * 0.7,
+          alpha: 0.18 + (i % 4) * 0.1,
+        });
+      }
+
+      const particles = [];
+      for (let i = 0; i < 60; i++) {
+        particles.push({
+          x: ((i * 223) % 1260) + 10,
+          y: ((i * 149) % 740) + 10,
+          size: 1 + (i % 3) * 0.8,
+          vx: ((i % 5) - 2) * 3.5,
+          vy: -4 - (i % 4) * 2.5,
+          glow: i % 3 === 0,
+        });
+      }
+
+      const vents = [
+        { x: 170, y: 745, width: 64, height: 82, hue: 'cyan' },
+        { x: 520, y: 750, width: 78, height: 96, hue: 'amber' },
+        { x: 930, y: 748, width: 72, height: 88, hue: 'cyan' },
+        { x: 1150, y: 752, width: 58, height: 74, hue: 'amber' },
+      ];
+
+      return { bubbles, particles, vents };
+    }
+
+    updateEnvironment(dt) {
+      if (!this.environment) return;
+      for (const b of this.environment.bubbles) {
+        b.y -= b.speedY * dt;
+        b.x += Math.sin(this.elapsedTime * 1.6 + b.driftPhase) * 9 * dt;
+        if (b.y < -20) {
+          b.y = this.logicalHeight + 15;
+        }
+      }
+      for (const p of this.environment.particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y < -10) p.y = this.logicalHeight + 10;
+        if (p.x < -10) p.x = this.logicalWidth + 10;
+        if (p.x > this.logicalWidth + 10) p.x = -10;
+      }
     }
 
     loadBestScore() {
@@ -90,6 +144,100 @@
     update(dt) {
       const clampedDt = Math.min(Math.max(dt, 0), 0.1);
       this.elapsedTime += clampedDt;
+      this.updateEnvironment(clampedDt);
+    }
+
+    renderEnvironment(ctx) {
+      const w = this.logicalWidth;
+      const h = this.logicalHeight;
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#092844');
+      grad.addColorStop(0.45, '#05182b');
+      grad.addColorStop(1, '#020912');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Caustic light shafts from upper ocean
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const beamX = 180 + i * 230 + Math.sin(this.elapsedTime * 0.4 + i) * 28;
+        const beamGrad = ctx.createLinearGradient(beamX, 0, beamX + 80, h * 0.72);
+        beamGrad.addColorStop(0, 'rgba(34, 212, 224, 0.08)');
+        beamGrad.addColorStop(1, 'rgba(34, 212, 224, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(beamX - 40, 0);
+        ctx.lineTo(beamX + 65, 0);
+        ctx.lineTo(beamX + 170, h * 0.72);
+        ctx.lineTo(beamX - 90, h * 0.72);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Distant trench silhouette ridges
+      ctx.fillStyle = '#041220';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h - 135);
+      ctx.lineTo(190, h - 185);
+      ctx.lineTo(390, h - 120);
+      ctx.lineTo(630, h - 205);
+      ctx.lineTo(860, h - 130);
+      ctx.lineTo(1090, h - 190);
+      ctx.lineTo(w, h - 140);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hydrothermal abyssal trench vents
+      for (const vent of this.environment.vents) {
+        const plumeColor = vent.hue === 'cyan' ? 'rgba(24, 224, 216, 0.22)' : 'rgba(232, 154, 62, 0.2)';
+        const plumeGrad = ctx.createRadialGradient(
+          vent.x,
+          vent.y - vent.height,
+          4,
+          vent.x,
+          vent.y - vent.height - 65,
+          85
+        );
+        plumeGrad.addColorStop(0, plumeColor);
+        plumeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = plumeGrad;
+        ctx.beginPath();
+        ctx.arc(vent.x, vent.y - vent.height - 35, 85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#081b2c';
+        ctx.strokeStyle = 'rgba(212, 168, 79, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(vent.x - vent.width * 0.6, vent.y);
+        ctx.lineTo(vent.x - vent.width * 0.22, vent.y - vent.height);
+        ctx.lineTo(vent.x + vent.width * 0.22, vent.y - vent.height);
+        ctx.lineTo(vent.x + vent.width * 0.6, vent.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Floating marine particles & bioluminescent motes
+      for (const p of this.environment.particles) {
+        ctx.fillStyle = p.glow ? 'rgba(24, 224, 216, 0.45)' : 'rgba(176, 224, 240, 0.22)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rising bubbles
+      for (const b of this.environment.bubbles) {
+        ctx.strokeStyle = `rgba(175, 244, 255, ${b.alpha})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     render() {
@@ -98,12 +246,7 @@
       ctx.save();
       ctx.scale(this.canvas.width / this.logicalWidth, this.canvas.height / this.logicalHeight);
 
-      const grad = ctx.createLinearGradient(0, 0, 0, this.logicalHeight);
-      grad.addColorStop(0, '#07223a');
-      grad.addColorStop(0.55, '#041425');
-      grad.addColorStop(1, '#020912');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
+      this.renderEnvironment(ctx);
 
       ctx.strokeStyle = 'rgba(24, 224, 216, 0.16)';
       ctx.lineWidth = 2;
