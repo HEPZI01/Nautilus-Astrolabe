@@ -1038,6 +1038,12 @@
       ctx.textAlign = 'left';
       ctx.fillText('CELESTIAL STAR MAP', p.x + 14, p.y + 22);
 
+      if (this.starMap.clue) {
+        ctx.fillStyle = '#89bdd1';
+        ctx.font = '500 10px "Segoe UI", sans-serif';
+        ctx.fillText(this.starMap.clue, p.x + 14, p.y + 38);
+      }
+
       ctx.fillStyle = '#26f0e8';
       ctx.font = '600 11px "Segoe UI", sans-serif';
       ctx.textAlign = 'right';

@@ -35,6 +35,7 @@
       requiredStarIds,
       targetBearing: Number.isFinite(config.targetBearing) ? config.targetBearing : 0,
       bearingTolerance: Number.isFinite(config.bearingTolerance) ? config.bearingTolerance : 12,
+      clue: config.clue || `Apex: ${requiredStarIds[0]}`,
       currentBearing: null,
       triangulated: false,
       feedback: 'Select 3 celestial beacons to triangulate.',
@@ -125,7 +126,9 @@
     }
 
     starMap.triangulated = false;
-    starMap.feedback = `Wrong bearing (${Math.round(bearing)}° vs ${starMap.targetBearing}°). Re-select stars.`;
+    starMap.feedback = allRequiredMatched
+      ? `Wrong apex order (${Math.round(bearing)}° vs ${starMap.targetBearing}°). Pick ${starMap.requiredStarIds[0]} first!`
+      : `Wrong bearing (${Math.round(bearing)}° vs ${starMap.targetBearing}°). Re-select stars.`;
     starMap.feedbackTone = 'error';
     return { valid: false, reason: allRequiredMatched ? 'bearing-order' : 'wrong-stars', bearing, delta };
   }

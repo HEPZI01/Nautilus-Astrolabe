@@ -2,6 +2,7 @@
 
 const { createSuite } = require('./harness.js');
 const Triangulation = require('../triangulation.js');
+const LevelCatalog = require('../levels.js');
 
 const suite = createSuite('Star Triangulation Tests');
 
@@ -33,6 +34,28 @@ suite.test('selectStar locks triangulation when required stars and bearing match
   assert.strictEqual(res.validation.valid, true);
   assert.strictEqual(starMap.triangulated, true);
   assert.strictEqual(starMap.feedbackTone, 'success');
+});
+
+suite.test('Level 2 advanced 8-star puzzle enforces apex order and tight tolerance', ({ assert }) => {
+  const lvl2 = LevelCatalog.getLevelConfig(1);
+  const starMap = Triangulation.createStarMap(lvl2.starMap);
+  assert.strictEqual(starMap.stars.length, 8);
+  assert.strictEqual(starMap.bearingTolerance, 8);
+
+  // Wrong apex order (Rigel first instead of Deneb)
+  Triangulation.selectStar(starMap, 'rigel');
+  Triangulation.selectStar(starMap, 'sirius');
+  const wrongOrder = Triangulation.selectStar(starMap, 'deneb');
+  assert.strictEqual(wrongOrder.validation.valid, false);
+  assert.strictEqual(wrongOrder.validation.reason, 'bearing-order');
+
+  // Correct apex order (Deneb -> Sirius -> Rigel)
+  Triangulation.clearStarSelection(starMap);
+  Triangulation.selectStar(starMap, 'deneb');
+  Triangulation.selectStar(starMap, 'sirius');
+  const ok = Triangulation.selectStar(starMap, 'rigel');
+  assert.strictEqual(ok.validation.valid, true);
+  assert.strictEqual(starMap.triangulated, true);
 });
 
 const result = suite.run();

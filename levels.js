@@ -70,6 +70,7 @@
         panel: { x: 890, y: 120, width: 350, height: 320 },
         requiredStarIds: ['polaris', 'vega', 'altair'],
         bearingTolerance: 14,
+        clue: 'Constellation: Polaris -> Vega -> Altair',
       },
       hazards: [],
     },
@@ -155,8 +156,19 @@
       ],
       starMap: {
         panel: { x: 890, y: 120, width: 350, height: 320 },
+        stars: [
+          { id: 'polaris', name: 'Polaris', ra: '02h 31m', dec: '+89°', nx: 0.48, ny: 0.14, magnitude: 1.4 },
+          { id: 'vega', name: 'Vega', ra: '18h 36m', dec: '+38°', nx: 0.16, ny: 0.34, magnitude: 1.3 },
+          { id: 'deneb', name: 'Deneb', ra: '20h 41m', dec: '+45°', nx: 0.68, ny: 0.2, magnitude: 1.3 },
+          { id: 'capella', name: 'Capella', ra: '05h 16m', dec: '+46°', nx: 0.32, ny: 0.24, magnitude: 1.1 },
+          { id: 'altair', name: 'Altair', ra: '19h 50m', dec: '+08°', nx: 0.84, ny: 0.44, magnitude: 1.2 },
+          { id: 'antares', name: 'Antares', ra: '16h 29m', dec: '-26°', nx: 0.54, ny: 0.56, magnitude: 1.2 },
+          { id: 'sirius', name: 'Sirius', ra: '06h 45m', dec: '-16°', nx: 0.24, ny: 0.78, magnitude: 1.5 },
+          { id: 'rigel', name: 'Rigel', ra: '05h 14m', dec: '-08°', nx: 0.76, ny: 0.82, magnitude: 1.3 },
+        ],
         requiredStarIds: ['deneb', 'sirius', 'rigel'],
-        bearingTolerance: 9,
+        bearingTolerance: 8,
+        clue: 'Advanced Triad: Deneb (Apex) -> Sirius -> Rigel',
       },
       hazards: [
         { id: 'grad-1', axis: 'y', x: 90, y: 120, width: 730, height: 68, vx: 0, vy: 58, minPos: 105, maxPos: 560 },
