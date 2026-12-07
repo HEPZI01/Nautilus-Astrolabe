@@ -3,6 +3,7 @@
 const { createSuite } = require('./harness.js');
 const AstrolabeSystem = require('../astrolabe.js');
 const BallastSystem = require('../ballast.js');
+const TriangulationSystem = require('../triangulation.js');
 const { GAME_STATES, NautilusEngine } = require('../game.js');
 
 const suite = createSuite('Smoke Tests');
@@ -89,6 +90,14 @@ suite.test('Two-node astrolabe cycles active node via ArrowRight/ArrowLeft', ({ 
   assert.strictEqual(engine.rig.activeNodeIndex, 1);
   engine.handleKeyDown('ArrowLeft');
   assert.strictEqual(engine.rig.activeNodeIndex, 0);
+});
+
+suite.test('TriangulationSystem creates celestial star map with coordinates', ({ assert }) => {
+  const starMap = TriangulationSystem.createStarMap();
+  assert.ok(starMap.stars.length >= 6);
+  const polaris = TriangulationSystem.getStarById(starMap, 'polaris');
+  assert.strictEqual(polaris.name, 'Polaris');
+  assert.ok(polaris.ra && polaris.dec);
 });
 
 const result = suite.run();

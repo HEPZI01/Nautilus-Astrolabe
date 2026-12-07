@@ -17,6 +17,11 @@
       ? require('./ballast.js')
       : (typeof globalThis !== 'undefined' && globalThis.BallastSystem) || {};
 
+  const TriangulationSys =
+    typeof module === 'object' && module.exports
+      ? require('./triangulation.js')
+      : (typeof globalThis !== 'undefined' && globalThis.TriangulationSystem) || {};
+
   const GAME_STATES = {
     WELCOME: 'WELCOME',
     TUTORIAL: 'TUTORIAL',
@@ -55,6 +60,7 @@
             { id: 'chamber-2', label: 'East Ballast', nodeId: 'node-2', ballastLevel: 76, targetBallast: 44 },
           ])
         : { chambers: [], activeChamberIndex: 0 };
+      this.starMap = TriangulationSys.createStarMap ? TriangulationSys.createStarMap() : null;
     }
 
     createEnvironment() {
@@ -483,6 +489,81 @@
       });
     }
 
+    renderStarMap(ctx) {
+      if (!this.starMap || !TriangulationSys.getStarCanvasPosition) return;
+      const p = this.starMap.panel;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(4, 15, 29, 0.88)';
+      ctx.strokeStyle = this.starMap.triangulated
+        ? '#4de89f'
+        : this.starMap.feedbackTone === 'error'
+        ? '#ff5d6c'
+        : 'rgba(212, 168, 79, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.fillRect(p.x, p.y, p.width, p.height);
+      ctx.strokeRect(p.x, p.y, p.width, p.height);
+
+      // Subtle celestial grid
+      ctx.strokeStyle = 'rgba(24, 224, 216, 0.1)';
+      ctx.lineWidth = 1;
+      for (let gx = p.x + 50; gx < p.x + p.width; gx += 60) {
+        ctx.beginPath();
+        ctx.moveTo(gx, p.y + 34);
+        ctx.lineTo(gx, p.y + p.height - 26);
+        ctx.stroke();
+      }
+      for (let gy = p.y + 50; gy < p.y + p.height - 26; gy += 55) {
+        ctx.beginPath();
+        ctx.moveTo(p.x + 12, gy);
+        ctx.lineTo(p.x + p.width - 12, gy);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#d4a84f';
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('CELESTIAL STAR MAP', p.x + 14, p.y + 22);
+
+      // Draw stars and coordinates
+      for (const star of this.starMap.stars) {
+        const pos = TriangulationSys.getStarCanvasPosition(this.starMap, star);
+        const isSelected = this.starMap.selectedStarIds.includes(star.id);
+
+        if (isSelected) {
+          ctx.strokeStyle = this.starMap.triangulated ? '#4de89f' : '#18e0d8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 11, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = isSelected ? '#4de89f' : '#f4e8c1';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 3.2 * star.magnitude, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#cbe7f2';
+        ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(star.name, pos.x, pos.y - 12);
+        ctx.fillStyle = '#7ba8bc';
+        ctx.font = '500 9px "Segoe UI", sans-serif';
+        ctx.fillText(`${star.ra} ${star.dec}`, pos.x, pos.y + 18);
+      }
+
+      ctx.fillStyle =
+        this.starMap.feedbackTone === 'error'
+          ? '#ff8590'
+          : this.starMap.triangulated
+          ? '#4de89f'
+          : '#98c7d8';
+      ctx.font = '600 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(this.starMap.feedback, p.x + 14, p.y + p.height - 10);
+      ctx.restore();
+    }
+
     render() {
       if (!this.ctx || !this.canvas) return;
       const ctx = this.ctx;
@@ -494,6 +575,7 @@
       if (this.state !== GAME_STATES.WELCOME) {
         this.renderAstrolabeRig(ctx);
         this.renderBallastChambers(ctx);
+        this.renderStarMap(ctx);
       }
 
       ctx.strokeStyle = 'rgba(24, 224, 216, 0.16)';
