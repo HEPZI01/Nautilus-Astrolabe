@@ -234,5 +234,22 @@ suite.test('Shift+A/D performs fine ring rotation and Escape toggles pause', ({ 
   assert.strictEqual(engine.state, GAME_STATES.PLAYING);
 });
 
+suite.test('Mouse pointer drag adjusts ballast gauge and rotates altitude ring', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  const chamber = engine.ballastSystem.chambers[0];
+  const rect = engine.getChamberRect(chamber, 0);
+  engine.handlePointerDown(rect.x + 10, rect.y + rect.height * 0.25);
+  assert.ok(Math.abs(chamber.ballastLevel - 75) <= 2);
+  engine.handlePointerUp();
+
+  const node = engine.rig.nodes[0];
+  const startAngle = node.rings[0].angle;
+  engine.handlePointerDown(node.x, node.y - node.radius);
+  engine.handlePointerMove(node.x + node.radius, node.y);
+  engine.handlePointerUp();
+  assert.notStrictEqual(node.rings[0].angle, startAngle);
+});
+
 const result = suite.run();
 module.exports = result;

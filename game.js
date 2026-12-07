@@ -92,6 +92,7 @@
       this.maxHullIntegrity = 100;
       this.damageGraceTimer = 0;
       this.hazardHitsTaken = 0;
+      this.dragState = null;
       this.levelDuration = 180;
       this.timeRemaining = 180;
       this.failureReason = '';
@@ -787,6 +788,131 @@
       return false;
     }
 
+    getChamberRect(chamber, idx) {
+      const node = this.rig.nodes.find((n) => n.id === chamber.nodeId) || this.rig.nodes[idx];
+      const cx = node ? node.x - node.radius - 46 : 160 + idx * 140;
+      const cy = node ? node.y - 68 : 260;
+      return { x: cx, y: cy, width: 26, height: 136 };
+    }
+
+    handlePointerDown(logicalX, logicalY) {
+      if (this.state !== GAME_STATES.PLAYING && this.state !== GAME_STATES.TUTORIAL) {
+        return false;
+      }
+
+      // Check ballast gauges for click/drag
+      if (this.ballastSystem && this.ballastSystem.chambers) {
+        for (let i = 0; i < this.ballastSystem.chambers.length; i++) {
+          const chamber = this.ballastSystem.chambers[i];
+          const rect = this.getChamberRect(chamber, i);
+          if (
+            logicalX >= rect.x - 10 &&
+            logicalX <= rect.x + rect.width + 10 &&
+            logicalY >= rect.y - 8 &&
+            logicalY <= rect.y + rect.height + 8
+          ) {
+            const pct = ((rect.y + rect.height - logicalY) / rect.height) * 100;
+            BallastSys.setBallastLevel(chamber, pct);
+            this.dragState = { type: 'ballast', chamber, rect };
+            return true;
+          }
+        }
+      }
+
+      // Check clickable Lock button beneath aligned nodes
+      for (let i = 0; i < this.rig.nodes.length; i++) {
+        const node = this.rig.nodes[i];
+        const btnX = node.x - 42;
+        const btnY = node.y + node.radius + 42;
+        if (!node.locked && logicalX >= btnX && logicalX <= btnX + 84 && logicalY >= btnY && logicalY <= btnY + 22) {
+          AstrolabeSys.selectNode(this.rig, i);
+          const res = AstrolabeSys.confirmNodeAlignment(node);
+          if (res.success) {
+            this.evaluateIncrementalScoring();
+            this.spawnFeedbackPulse(node.x, node.y, '#4de89f', node.radius * 1.65);
+            this.showStatusBanner(`${node.label} locked & aligned!`, 'success');
+          } else {
+            this.showStatusBanner('Balance ballast & align all rings first.', 'warn');
+          }
+          return true;
+        }
+      }
+
+      // Check astrolabe core drag (node move in Level 2) or ring drag
+      if (this.rig && AstrolabeSys.findNodeAtPoint) {
+        const hit = AstrolabeSys.findNodeAtPoint(this.rig, logicalX, logicalY);
+        if (hit.node) {
+          AstrolabeSys.selectNode(this.rig, hit.index);
+          const dist = Math.hypot(logicalX - hit.node.x, logicalY - hit.node.y);
+          if (dist <= 24 && this.hazardsEnabled) {
+            this.dragState = {
+              type: 'node',
+              node: hit.node,
+              lastX: logicalX,
+              lastY: logicalY,
+            };
+            return true;
+          }
+          // Determine closest ring by radius ratio
+          let bestRingIdx = 0;
+          let bestDiff = Infinity;
+          hit.node.rings.forEach((ring, idx) => {
+            const rr = hit.node.radius * ring.radiusRatio;
+            const d = Math.abs(dist - rr);
+            if (d < bestDiff) {
+              bestDiff = d;
+              bestRingIdx = idx;
+            }
+          });
+          if (bestDiff <= 24) {
+            AstrolabeSys.selectRing(hit.node, bestRingIdx);
+            const pointerAngle = (Math.atan2(logicalY - hit.node.y, logicalX - hit.node.x) * 180) / Math.PI + 90;
+            this.dragState = {
+              type: 'ring',
+              node: hit.node,
+              ringIndex: bestRingIdx,
+              lastAngle: pointerAngle,
+            };
+            return true;
+          }
+        }
+      }
+
+      return this.handlePointerClick(logicalX, logicalY);
+    }
+
+    handlePointerMove(logicalX, logicalY) {
+      if (!this.dragState) return false;
+      if (this.dragState.type === 'ballast') {
+        const { chamber, rect } = this.dragState;
+        const pct = ((rect.y + rect.height - logicalY) / rect.height) * 100;
+        BallastSys.setBallastLevel(chamber, pct);
+        return true;
+      }
+      if (this.dragState.type === 'node') {
+        const { node, lastX, lastY } = this.dragState;
+        const speedScale = this.frictionState === FRICTION_STATES.ZERO ? 1.15 : 0.45;
+        AstrolabeSys.moveNode(node, (logicalX - lastX) * speedScale, (logicalY - lastY) * speedScale);
+        this.dragState.lastX = logicalX;
+        this.dragState.lastY = logicalY;
+        return true;
+      }
+      if (this.dragState.type === 'ring') {
+        const { node, ringIndex, lastAngle } = this.dragState;
+        const nextAngle = (Math.atan2(logicalY - node.y, logicalX - node.x) * 180) / Math.PI + 90;
+        const delta = AstrolabeSys.shortestAngleDelta(lastAngle, nextAngle);
+        const profile = this.getFrictionProfile();
+        AstrolabeSys.rotateRing(node, ringIndex, delta * profile.rotationMultiplier);
+        this.dragState.lastAngle = nextAngle;
+        return true;
+      }
+      return false;
+    }
+
+    handlePointerUp() {
+      this.dragState = null;
+    }
+
     isPointInFrictionSwitch(x, y) {
       return x >= 890 && x <= 1240 && y >= 462 && y <= 526;
     }
@@ -1059,17 +1185,30 @@
       ctx.textAlign = 'center';
       ctx.fillText(node.label, 0, node.radius + 34);
 
+      if (!node.locked) {
+        const alignInfo = AstrolabeSys.evaluateNodeAlignment ? AstrolabeSys.evaluateNodeAlignment(node) : { allRingsAligned: false };
+        const ready = alignInfo.allRingsAligned && node.stability >= 0.65;
+        ctx.fillStyle = ready ? 'rgba(77, 232, 159, 0.25)' : 'rgba(10, 32, 52, 0.85)';
+        ctx.strokeStyle = ready ? '#4de89f' : 'rgba(212, 168, 79, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-42, node.radius + 42, 84, 22);
+        ctx.strokeRect(-42, node.radius + 42, 84, 22);
+        ctx.fillStyle = ready ? '#4de89f' : '#9cc4d6';
+        ctx.font = '700 10px "Segoe UI", sans-serif';
+        ctx.fillText(ready ? 'LOCK NODE' : 'ALIGNING...', 0, node.radius + 57);
+      }
+
       ctx.restore();
     }
 
     renderBallastChambers(ctx) {
       if (!this.ballastSystem || !this.ballastSystem.chambers) return;
       this.ballastSystem.chambers.forEach((chamber, idx) => {
-        const node = this.rig.nodes.find((n) => n.id === chamber.nodeId) || this.rig.nodes[idx];
-        const cx = node ? node.x - node.radius - 46 : 160 + idx * 140;
-        const cy = node ? node.y - 68 : 260;
-        const width = 26;
-        const height = 136;
+        const rect = this.getChamberRect(chamber, idx);
+        const cx = rect.x;
+        const cy = rect.y;
+        const width = rect.width;
+        const height = rect.height;
 
         ctx.save();
         ctx.fillStyle = 'rgba(5, 19, 34, 0.9)';
@@ -1586,12 +1725,23 @@
         evt.preventDefault();
       }
     });
-    canvas.addEventListener('click', (evt) => {
+    const toLogical = (evt) => {
       const rect = canvas.getBoundingClientRect();
-      const lx = ((evt.clientX - rect.left) / (rect.width || 1)) * engine.logicalWidth;
-      const ly = ((evt.clientY - rect.top) / (rect.height || 1)) * engine.logicalHeight;
-      engine.handlePointerClick(lx, ly);
+      return {
+        x: ((evt.clientX - rect.left) / (rect.width || 1)) * engine.logicalWidth,
+        y: ((evt.clientY - rect.top) / (rect.height || 1)) * engine.logicalHeight,
+      };
+    };
+    canvas.addEventListener('pointerdown', (evt) => {
+      const pt = toLogical(evt);
+      engine.handlePointerDown(pt.x, pt.y);
     });
+    window.addEventListener('pointermove', (evt) => {
+      if (!engine.dragState) return;
+      const pt = toLogical(evt);
+      engine.handlePointerMove(pt.x, pt.y);
+    });
+    window.addEventListener('pointerup', () => engine.handlePointerUp());
     engine.syncDomOverlays();
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();
