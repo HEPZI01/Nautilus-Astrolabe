@@ -150,5 +150,16 @@ suite.test('Scoring system awards points for ballast stability, ring alignment, 
   assert.ok(engine.score >= 700);
 });
 
+suite.test('Countdown to dawn ticks down and triggers GAME_OVER on expiration', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.timeRemaining = 0.15;
+  engine.update(0.1);
+  assert.ok(engine.timeRemaining < 0.1);
+  engine.update(0.1);
+  assert.strictEqual(engine.timeRemaining, 0);
+  assert.strictEqual(engine.state, GAME_STATES.GAME_OVER);
+});
+
 const result = suite.run();
 module.exports = result;

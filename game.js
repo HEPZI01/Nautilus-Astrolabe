@@ -65,7 +65,9 @@
       this.statusBanner = { text: '', tone: 'info', timer: 0 };
       this.currentLevelIndex = 0;
       this.currentLevelName = '1 · Abyssal Observatory';
+      this.levelDuration = 180;
       this.timeRemaining = 180;
+      this.failureReason = '';
       this.score = 0;
       this.scoreBreakdown = {
         ringAlignment: 0,
@@ -279,7 +281,15 @@
       }
     }
 
+    triggerGameOver(reason = 'Mission failed.') {
+      this.failureReason = reason;
+      this.saveBestScore(this.score);
+      this.setState(GAME_STATES.GAME_OVER);
+    }
+
     startNewMission(withTutorial = false) {
+      this.timeRemaining = this.levelDuration;
+      this.failureReason = '';
       this.setState(withTutorial ? GAME_STATES.TUTORIAL : GAME_STATES.PLAYING);
     }
 
@@ -408,7 +418,11 @@
         }
       }
       if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL) {
+        this.timeRemaining = Math.max(0, this.timeRemaining - clampedDt);
         this.evaluateIncrementalScoring();
+        if (this.timeRemaining <= 0) {
+          this.triggerGameOver('Dawn broke over the trench before triangulation completed.');
+        }
       }
       for (let i = this.feedbackPulses.length - 1; i >= 0; i--) {
         const pulse = this.feedbackPulses[i];
@@ -427,9 +441,13 @@
     renderEnvironment(ctx) {
       const w = this.logicalWidth;
       const h = this.logicalHeight;
+      const dawnRatio = Math.min(1, Math.max(0, 1 - this.timeRemaining / Math.max(1, this.levelDuration)));
 
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#092844');
+      const topR = Math.round(9 + dawnRatio * 48);
+      const topG = Math.round(40 + dawnRatio * 24);
+      const topB = Math.round(68 - dawnRatio * 12);
+      grad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
       grad.addColorStop(0.45, '#05182b');
       grad.addColorStop(1, '#020912');
       ctx.fillStyle = grad;
