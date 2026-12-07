@@ -61,6 +61,16 @@
           ])
         : { chambers: [], activeChamberIndex: 0 };
       this.starMap = TriangulationSys.createStarMap ? TriangulationSys.createStarMap() : null;
+      this.feedbackPulses = [];
+      this.statusBanner = { text: '', tone: 'info', timer: 0 };
+    }
+
+    spawnFeedbackPulse(x, y, color = '#4de89f', maxRadius = 155) {
+      this.feedbackPulses.push({ x, y, color, radius: 18, maxRadius, alpha: 0.95 });
+    }
+
+    showStatusBanner(text, tone = 'info', duration = 2.6) {
+      this.statusBanner = { text, tone, timer: duration };
     }
 
     createEnvironment() {
@@ -208,7 +218,16 @@
         return true;
       }
       if (key === ' ') {
-        AstrolabeSys.confirmNodeAlignment(activeNode);
+        const res = AstrolabeSys.confirmNodeAlignment(activeNode);
+        if (res.success && !res.alreadyLocked) {
+          this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#4de89f', activeNode.radius * 1.65);
+          this.showStatusBanner(`${activeNode.label} locked & aligned!`, 'success');
+        } else if (res.reason === 'chamber-unstable') {
+          this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#ff5d6c', activeNode.radius * 1.3);
+          this.showStatusBanner('Chamber unstable! Balance ballast with W/S before locking.', 'error');
+        } else if (res.reason === 'rings-misaligned') {
+          this.showStatusBanner('Align all 3 altitude rings to cyan target notches first.', 'warn');
+        }
         return true;
       }
       return false;
@@ -221,7 +240,19 @@
       if (this.starMap && TriangulationSys.findStarAtPoint) {
         const hitStar = TriangulationSys.findStarAtPoint(this.starMap, logicalX, logicalY);
         if (hitStar) {
-          TriangulationSys.selectStar(this.starMap, hitStar.id);
+          const res = TriangulationSys.selectStar(this.starMap, hitStar.id);
+          if (res.action === 'validated' && res.validation) {
+            const p = this.starMap.panel;
+            const cx = p.x + p.width / 2;
+            const cy = p.y + p.height / 2;
+            if (res.validation.valid) {
+              this.spawnFeedbackPulse(cx, cy, '#4de89f', 180);
+              this.showStatusBanner('Celestial bearing triangulated!', 'success');
+            } else {
+              this.spawnFeedbackPulse(cx, cy, '#ff5d6c', 140);
+              this.showStatusBanner(this.starMap.feedback, 'error');
+            }
+          }
           return true;
         }
       }
@@ -257,6 +288,17 @@
           }
           AstrolabeSys.updateNodeAnimations(node, clampedDt);
         }
+      }
+      for (let i = this.feedbackPulses.length - 1; i >= 0; i--) {
+        const pulse = this.feedbackPulses[i];
+        pulse.radius += (pulse.maxRadius - pulse.radius) * Math.min(1, clampedDt * 6);
+        pulse.alpha -= clampedDt * 1.3;
+        if (pulse.alpha <= 0.02) {
+          this.feedbackPulses.splice(i, 1);
+        }
+      }
+      if (this.statusBanner.timer > 0) {
+        this.statusBanner.timer = Math.max(0, this.statusBanner.timer - clampedDt);
       }
     }
 
@@ -615,6 +657,40 @@
       ctx.restore();
     }
 
+    renderFeedbackEffects(ctx) {
+      for (const pulse of this.feedbackPulses) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pulse.alpha);
+        ctx.strokeStyle = pulse.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (this.statusBanner.timer > 0 && this.statusBanner.text) {
+        ctx.save();
+        const bannerW = 540;
+        const bx = (this.logicalWidth - bannerW) / 2;
+        const by = this.logicalHeight - 66;
+        ctx.fillStyle = 'rgba(4, 16, 30, 0.92)';
+        ctx.strokeStyle =
+          this.statusBanner.tone === 'error'
+            ? '#ff5d6c'
+            : this.statusBanner.tone === 'success'
+            ? '#4de89f'
+            : '#d4a84f';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, bannerW, 38);
+        ctx.strokeRect(bx, by, bannerW, 38);
+        ctx.fillStyle = '#eaf7fc';
+        ctx.font = '600 14px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.statusBanner.text, this.logicalWidth / 2, by + 24);
+        ctx.restore();
+      }
+    }
+
     render() {
       if (!this.ctx || !this.canvas) return;
       const ctx = this.ctx;
@@ -627,6 +703,7 @@
         this.renderAstrolabeRig(ctx);
         this.renderBallastChambers(ctx);
         this.renderStarMap(ctx);
+        this.renderFeedbackEffects(ctx);
       }
 
       ctx.strokeStyle = 'rgba(24, 224, 216, 0.16)';

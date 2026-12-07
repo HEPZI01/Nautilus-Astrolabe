@@ -108,5 +108,18 @@ suite.test('TriangulationSystem calculates star-to-star and triad bearings', ({ 
   approxEqual(TriangulationSystem.calculateBearing(north, south), 180, 0.1, 'southward bearing');
 });
 
+suite.test('Alignment feedback spawns pulses and updates status banner', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.handleKeyDown(' ');
+  assert.ok(engine.statusBanner.timer > 0);
+  engine.spawnFeedbackPulse(200, 200, '#4de89f', 120);
+  assert.strictEqual(engine.feedbackPulses.length, 1);
+  for (let i = 0; i < 12; i++) {
+    engine.update(0.1);
+  }
+  assert.strictEqual(engine.feedbackPulses.length, 0);
+});
+
 const result = suite.run();
 module.exports = result;
