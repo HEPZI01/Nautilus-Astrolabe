@@ -134,5 +134,21 @@ suite.test('HUD snapshot formats telemetry and pause state toggles', ({ assert }
   assert.strictEqual(engine.state, GAME_STATES.PLAYING);
 });
 
+suite.test('Scoring system awards points for ballast stability, ring alignment, and triangulation', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  const node = AstrolabeSystem.getActiveNode(engine.rig);
+  const chamber = BallastSystem.getChamberForNode(engine.ballastSystem, node);
+  BallastSystem.setBallastLevel(chamber, chamber.targetBallast);
+  for (const ring of node.rings) {
+    ring.angle = ring.targetAngle;
+    AstrolabeSystem.evaluateRingAlignment(ring);
+  }
+  engine.update(0.05);
+  assert.ok(engine.score >= 450);
+  engine.handleKeyDown(' ');
+  assert.ok(engine.score >= 700);
+});
+
 const result = suite.run();
 module.exports = result;

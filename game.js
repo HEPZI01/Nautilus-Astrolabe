@@ -67,7 +67,44 @@
       this.currentLevelName = '1 · Abyssal Observatory';
       this.timeRemaining = 180;
       this.score = 0;
+      this.scoreBreakdown = {
+        ringAlignment: 0,
+        ballastStability: 0,
+        triangulation: 0,
+        timeBonus: 0,
+        hazardAvoidance: 0,
+      };
       this.missionProgress = 0;
+    }
+
+    awardPoints(amount, category = 'ringAlignment') {
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      this.score += amount;
+      if (this.scoreBreakdown && Object.prototype.hasOwnProperty.call(this.scoreBreakdown, category)) {
+        this.scoreBreakdown[category] += amount;
+      }
+      this.saveBestScore(this.score);
+    }
+
+    evaluateIncrementalScoring() {
+      if (this.rig && this.rig.nodes) {
+        for (const node of this.rig.nodes) {
+          for (const ring of node.rings) {
+            if (ring.aligned && !ring._scored) {
+              ring._scored = true;
+              this.awardPoints(100, 'ringAlignment');
+            }
+          }
+        }
+      }
+      if (this.ballastSystem && this.ballastSystem.chambers) {
+        for (const chamber of this.ballastSystem.chambers) {
+          if (chamber.stabilized && !chamber._scored) {
+            chamber._scored = true;
+            this.awardPoints(150, 'ballastStability');
+          }
+        }
+      }
     }
 
     getHudSnapshot() {
@@ -299,8 +336,9 @@
       if (key === ' ') {
         const res = AstrolabeSys.confirmNodeAlignment(activeNode);
         if (res.success && !res.alreadyLocked) {
+          this.awardPoints(250, 'ringAlignment');
           this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#4de89f', activeNode.radius * 1.65);
-          this.showStatusBanner(`${activeNode.label} locked & aligned!`, 'success');
+          this.showStatusBanner(`${activeNode.label} locked & aligned! (+250)`, 'success');
         } else if (res.reason === 'chamber-unstable') {
           this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#ff5d6c', activeNode.radius * 1.3);
           this.showStatusBanner('Chamber unstable! Balance ballast with W/S before locking.', 'error');
@@ -325,8 +363,9 @@
             const cx = p.x + p.width / 2;
             const cy = p.y + p.height / 2;
             if (res.validation.valid) {
+              this.awardPoints(400, 'triangulation');
               this.spawnFeedbackPulse(cx, cy, '#4de89f', 180);
-              this.showStatusBanner('Celestial bearing triangulated!', 'success');
+              this.showStatusBanner('Celestial bearing triangulated! (+400)', 'success');
             } else {
               this.spawnFeedbackPulse(cx, cy, '#ff5d6c', 140);
               this.showStatusBanner(this.starMap.feedback, 'error');
@@ -367,6 +406,9 @@
           }
           AstrolabeSys.updateNodeAnimations(node, clampedDt);
         }
+      }
+      if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL) {
+        this.evaluateIncrementalScoring();
       }
       for (let i = this.feedbackPulses.length - 1; i >= 0; i--) {
         const pulse = this.feedbackPulses[i];
