@@ -1,0 +1,16 @@
+# Node & OS
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.log
+
+# Editor & IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local temp
+.tmp/
+coverage/
