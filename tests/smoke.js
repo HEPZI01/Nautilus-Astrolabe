@@ -1,6 +1,7 @@
 'use strict';
 
 const { createSuite } = require('./harness.js');
+const AstrolabeSystem = require('../astrolabe.js');
 const { GAME_STATES, NautilusEngine } = require('../game.js');
 
 const suite = createSuite('Smoke Tests');
@@ -30,6 +31,13 @@ suite.test('NautilusEngine updates abyssal trench environment particles and bubb
   const firstBubbleY = engine.environment.bubbles[0].y;
   engine.update(0.1);
   assert.notStrictEqual(engine.environment.bubbles[0].y, firstBubbleY);
+});
+
+suite.test('AstrolabeSystem creates astrolabe rig with active node', ({ assert }) => {
+  const rig = AstrolabeSystem.createAstrolabeRig([{ id: 'n1', label: 'Node 1', x: 300, y: 400 }]);
+  const active = AstrolabeSystem.getActiveNode(rig);
+  assert.strictEqual(active.id, 'n1');
+  assert.strictEqual(active.x, 300);
 });
 
 const result = suite.run();

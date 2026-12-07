@@ -7,6 +7,11 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  const AstrolabeSys =
+    typeof module === 'object' && module.exports
+      ? require('./astrolabe.js')
+      : (typeof globalThis !== 'undefined' && globalThis.AstrolabeSystem) || {};
+
   const GAME_STATES = {
     WELCOME: 'WELCOME',
     TUTORIAL: 'TUTORIAL',
@@ -33,6 +38,9 @@
       this.bestScore = this.loadBestScore();
       this.dom = options.dom || null;
       this.environment = this.createEnvironment();
+      this.rig = AstrolabeSys.createAstrolabeRig
+        ? AstrolabeSys.createAstrolabeRig([{ id: 'node-1', label: 'Observatory Node I', x: 380, y: 390 }])
+        : { nodes: [], activeNodeIndex: 0 };
     }
 
     createEnvironment() {
