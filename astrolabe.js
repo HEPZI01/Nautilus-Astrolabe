@@ -65,6 +65,53 @@
     return ((toDeg - fromDeg + 540) % 360) - 180;
   }
 
+  function angularDistance(aDeg, bDeg) {
+    return Math.abs(shortestAngleDelta(normalizeAngle(aDeg), normalizeAngle(bDeg)));
+  }
+
+  function evaluateRingAlignment(ring) {
+    if (!ring) return false;
+    const dist = angularDistance(ring.angle, ring.targetAngle);
+    ring.aligned = dist <= ring.tolerance;
+    return ring.aligned;
+  }
+
+  function evaluateNodeAlignment(node) {
+    if (!node || !node.rings) {
+      return { alignedCount: 0, totalRings: 0, allRingsAligned: false };
+    }
+    let alignedCount = 0;
+    for (const ring of node.rings) {
+      if (evaluateRingAlignment(ring)) {
+        alignedCount += 1;
+      }
+    }
+    return {
+      alignedCount,
+      totalRings: node.rings.length,
+      allRingsAligned: node.rings.length > 0 && alignedCount === node.rings.length,
+    };
+  }
+
+  function confirmNodeAlignment(node, minStability = 0.65) {
+    if (!node) return { success: false, reason: 'missing-node' };
+    if (node.locked) return { success: true, alreadyLocked: true };
+    const status = evaluateNodeAlignment(node);
+    if (!status.allRingsAligned) {
+      return { success: false, reason: 'rings-misaligned', status };
+    }
+    if ((node.stability ?? 1) < minStability) {
+      return { success: false, reason: 'chamber-unstable', status };
+    }
+    for (const ring of node.rings) {
+      ring.angle = ring.targetAngle;
+      ring.aligned = true;
+    }
+    node.locked = true;
+    node.alignmentFlash = 1;
+    return { success: true, reason: 'locked', status };
+  }
+
   function updateNodeAnimations(node, dt) {
     if (!node || !node.rings) return;
     const lerpRate = Math.min(1, dt * 14);
@@ -100,6 +147,7 @@
     const frictionMult = Number.isFinite(options.frictionMultiplier) ? options.frictionMultiplier : 1;
     const step = deltaDeg * frictionMult;
     ring.angle = normalizeAngle(ring.angle + step);
+    evaluateRingAlignment(ring);
     return ring;
   }
 
@@ -127,6 +175,10 @@
     RING_RATIOS,
     normalizeAngle,
     shortestAngleDelta,
+    angularDistance,
+    evaluateRingAlignment,
+    evaluateNodeAlignment,
+    confirmNodeAlignment,
     createRing,
     createDefaultRings,
     createAstrolabeNode,

@@ -164,6 +164,10 @@
         AstrolabeSys.selectRing(activeNode, activeNode.selectedRingIndex + 1);
         return true;
       }
+      if (key === ' ') {
+        AstrolabeSys.confirmNodeAlignment(activeNode);
+        return true;
+      }
       return false;
     }
 
