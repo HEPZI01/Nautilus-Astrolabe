@@ -202,6 +202,40 @@
           }
         }
       }
+      this.checkHazardCollisions();
+    }
+
+    circleIntersectsRect(cx, cy, r, rect) {
+      const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.width));
+      const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.height));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy <= r * r;
+    }
+
+    checkHazardCollisions() {
+      if (!this.hazardsEnabled || this.hazardPhase !== 'ACTIVE' || this.damageGraceTimer > 0) {
+        return false;
+      }
+      for (const node of this.rig.nodes) {
+        for (const h of this.hazards) {
+          if (this.circleIntersectsRect(node.x, node.y, node.radius * 0.65, h)) {
+            this.hullIntegrity = Math.max(0, this.hullIntegrity - 18);
+            this.hazardHitsTaken += 1;
+            this.damageGraceTimer = 1.6;
+            this.spawnFeedbackPulse(node.x, node.y, '#ff5d6c', node.radius * 1.6);
+            this.showStatusBanner(
+              `Depth crush hit ${node.label}! Hull ${this.hullIntegrity}% — Dodge with I/J/K/L or drag!`,
+              'error'
+            );
+            if (this.hullIntegrity <= 0) {
+              this.triggerGameOver('Submersible hull crushed by abyssal depth gradient.');
+            }
+            return true;
+          }
+        }
+      }
+      return false;
     }
 
     repositionActiveNode(dxDir, dyDir) {
@@ -485,6 +519,10 @@
       if (allNodesLocked && allChambersStable && starsDone) {
         const timeBonus = Math.round(this.timeRemaining * 5);
         this.awardPoints(timeBonus, 'timeBonus');
+        if (this.hazardsEnabled) {
+          const dodgeBonus = Math.max(0, 300 - this.hazardHitsTaken * 75);
+          this.awardPoints(dodgeBonus, 'hazardAvoidance');
+        }
         const totalLevels = LevelCatalogSys.getLevelCount ? LevelCatalogSys.getLevelCount() : 1;
         if (this.currentLevelIndex < totalLevels - 1) {
           this.setState(GAME_STATES.LEVEL_COMPLETE);
