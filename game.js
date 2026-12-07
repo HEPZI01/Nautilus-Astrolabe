@@ -93,6 +93,8 @@
       this.damageGraceTimer = 0;
       this.hazardHitsTaken = 0;
       this.dragState = null;
+      this.shakeTimer = 0;
+      this.damageFlash = 0;
       this.levelDuration = 180;
       this.timeRemaining = 180;
       this.failureReason = '';
@@ -224,6 +226,8 @@
             this.hullIntegrity = Math.max(0, this.hullIntegrity - 18);
             this.hazardHitsTaken += 1;
             this.damageGraceTimer = 1.6;
+            this.shakeTimer = 0.35;
+            this.damageFlash = 0.75;
             this.spawnFeedbackPulse(node.x, node.y, '#ff5d6c', node.radius * 1.6);
             this.showStatusBanner(
               `Depth crush hit ${node.label}! Hull ${this.hullIntegrity}% — Dodge with I/J/K/L or drag!`,
@@ -972,6 +976,12 @@
       if (this.statusBanner.timer > 0) {
         this.statusBanner.timer = Math.max(0, this.statusBanner.timer - clampedDt);
       }
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - clampedDt);
+      }
+      if (this.damageFlash > 0) {
+        this.damageFlash = Math.max(0, this.damageFlash - clampedDt * 1.8);
+      }
       this.updateHudDom();
     }
 
@@ -1171,7 +1181,13 @@
         ctx.restore();
       });
 
-      // Center astrolabe core
+      // Center astrolabe core with brass rivets & stability arc
+      ctx.strokeStyle = node.stability >= 0.65 ? '#4de89f' : '#ff5d6c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * node.stability);
+      ctx.stroke();
+
       ctx.fillStyle = '#092238';
       ctx.strokeStyle = node.locked ? '#4de89f' : '#d4a84f';
       ctx.lineWidth = 2.5;
@@ -1179,6 +1195,14 @@
       ctx.arc(0, 0, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      for (let rIdx = 0; rIdx < 4; rIdx++) {
+        const ra = (rIdx * Math.PI) / 2;
+        ctx.fillStyle = '#e5bd6c';
+        ctx.beginPath();
+        ctx.arc(Math.cos(ra) * 11, Math.sin(ra) * 11, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.fillStyle = '#d4eef7';
       ctx.font = '600 13px "Segoe UI", sans-serif';
@@ -1554,6 +1578,19 @@
         ctx.fillText(this.statusBanner.text, this.logicalWidth / 2, by + 24);
         ctx.restore();
       }
+      if (this.damageFlash > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 58, 84, ${this.damageFlash * 0.28})`;
+        ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
+        ctx.restore();
+      }
+      if (this.frictionSwitchEnabled && this.frictionState === FRICTION_STATES.ZERO) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(38, 240, 232, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(10, 10, this.logicalWidth - 20, this.logicalHeight - 20);
+        ctx.restore();
+      }
     }
 
     render() {
@@ -1561,6 +1598,10 @@
       const ctx = this.ctx;
       ctx.save();
       ctx.scale(this.canvas.width / this.logicalWidth, this.canvas.height / this.logicalHeight);
+      if (this.shakeTimer > 0) {
+        const mag = this.shakeTimer * 16;
+        ctx.translate(Math.sin(this.elapsedTime * 55) * mag, Math.cos(this.elapsedTime * 48) * mag);
+      }
 
       this.renderEnvironment(ctx);
 
