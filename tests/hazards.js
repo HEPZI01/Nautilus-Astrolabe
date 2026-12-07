@@ -72,5 +72,17 @@ suite.test('circleIntersectsRect and checkHazardCollisions detect crushing depth
   assert.strictEqual(engine.state, 'GAME_OVER');
 });
 
+suite.test('Temporary RECOVERY and WARNING periods prevent hazard collisions', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.loadLevel(1);
+  engine.hazards = [{ id: 'overlap', axis: 'y', x: engine.rig.nodes[0].x - 20, y: engine.rig.nodes[0].y - 20, width: 50, height: 50, vx: 0, vy: 0, minPos: 0, maxPos: 600 }];
+  engine.hazardPhase = 'WARNING';
+  assert.strictEqual(engine.checkHazardCollisions(), false);
+  engine.hazardPhase = 'RECOVERY';
+  assert.strictEqual(engine.checkHazardCollisions(), false);
+  assert.strictEqual(engine.hullIntegrity, 100);
+});
+
 const result = suite.run();
 module.exports = result;

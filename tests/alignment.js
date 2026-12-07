@@ -52,5 +52,16 @@ suite.test('confirmNodeAlignment locks node only when all rings aligned and stab
   assert.strictEqual(node.rings[2].angle, 210);
 });
 
+suite.test('rotateRing scales step by friction multiplier and preserves locked rings', ({ assert }) => {
+  const node = Astrolabe.createAstrolabeNode({
+    rings: [{ angle: 0, targetAngle: 90, tolerance: 6 }],
+  });
+  Astrolabe.rotateRing(node, 0, 10, { frictionMultiplier: 1.65 });
+  assert.strictEqual(node.rings[0].angle, 16.5);
+  node.locked = true;
+  Astrolabe.rotateRing(node, 0, 10);
+  assert.strictEqual(node.rings[0].angle, 16.5);
+});
+
 const result = suite.run();
 module.exports = result;

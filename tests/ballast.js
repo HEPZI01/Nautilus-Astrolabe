@@ -42,5 +42,17 @@ suite.test('syncChambersToNodes updates astrolabe node stability', ({ assert }) 
   assert.strictEqual(rig.nodes[0].stability, 1);
 });
 
+suite.test('adjustBallast clamps between 0 and 100 and respects closed valves', ({ assert }) => {
+  const chamber = Ballast.createBallastChamber({ ballastLevel: 95, targetBallast: 50 });
+  Ballast.adjustBallast(chamber, 20);
+  assert.strictEqual(chamber.ballastLevel, 100);
+  Ballast.toggleChamberValve(chamber);
+  Ballast.adjustBallast(chamber, -30);
+  assert.strictEqual(chamber.ballastLevel, 100);
+  Ballast.toggleChamberValve(chamber);
+  Ballast.adjustBallast(chamber, -150);
+  assert.strictEqual(chamber.ballastLevel, 0);
+});
+
 const result = suite.run();
 module.exports = result;

@@ -260,4 +260,22 @@ suite.test('SoundEngine operates safely in headless Node and toggles mute', ({ a
 });
 
 const result = suite.run();
+
+if (require.main === module) {
+  const subResults = [
+    require('./alignment.js'),
+    require('./ballast.js'),
+    require('./triangulation.js'),
+    require('./progression.js'),
+    require('./hazards.js'),
+  ];
+  const all = [result, ...subResults];
+  const totalPassed = all.reduce((acc, r) => acc + r.passed, 0);
+  const totalFailed = all.reduce((acc, r) => acc + r.failed, 0);
+  console.log(`\n=== ALL SUITES TOTAL: ${totalPassed} passed, ${totalFailed} failed ===`);
+  if (totalFailed > 0) {
+    process.exit(1);
+  }
+}
+
 module.exports = result;
