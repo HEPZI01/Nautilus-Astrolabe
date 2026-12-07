@@ -140,6 +140,33 @@
       this.setState(withTutorial ? GAME_STATES.TUTORIAL : GAME_STATES.PLAYING);
     }
 
+    handleKeyDown(key) {
+      if (this.state !== GAME_STATES.PLAYING && this.state !== GAME_STATES.TUTORIAL) {
+        return false;
+      }
+      const activeNode = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
+      if (!activeNode) return false;
+
+      const lower = String(key).toLowerCase();
+      if (lower === 'a') {
+        AstrolabeSys.rotateActiveRing(this.rig, -10);
+        return true;
+      }
+      if (lower === 'd') {
+        AstrolabeSys.rotateActiveRing(this.rig, 10);
+        return true;
+      }
+      if (key === 'ArrowUp') {
+        AstrolabeSys.selectRing(activeNode, activeNode.selectedRingIndex - 1);
+        return true;
+      }
+      if (key === 'ArrowDown') {
+        AstrolabeSys.selectRing(activeNode, activeNode.selectedRingIndex + 1);
+        return true;
+      }
+      return false;
+    }
+
     resize(displayWidth, displayHeight, dpr = 1) {
       if (!this.canvas || !this.ctx) return;
       const scale = Math.min(Math.max(dpr, 1), 2);
@@ -431,6 +458,11 @@
     if (dom.btnStartTutorial) {
       dom.btnStartTutorial.addEventListener('click', () => engine.startNewMission(true));
     }
+    window.addEventListener('keydown', (evt) => {
+      if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {
+        evt.preventDefault();
+      }
+    });
     engine.syncDomOverlays();
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();

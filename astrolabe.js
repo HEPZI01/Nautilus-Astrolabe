@@ -85,6 +85,37 @@
     };
   }
 
+  function selectRing(node, ringIndex) {
+    if (!node || !node.rings || node.rings.length === 0) return null;
+    const count = node.rings.length;
+    const wrapped = ((ringIndex % count) + count) % count;
+    node.selectedRingIndex = wrapped;
+    return node.rings[wrapped];
+  }
+
+  function rotateRing(node, ringIndex, deltaDeg, options = {}) {
+    if (!node || !node.rings || !node.rings[ringIndex]) return null;
+    if (node.locked && !options.force) return node.rings[ringIndex];
+    const ring = node.rings[ringIndex];
+    const frictionMult = Number.isFinite(options.frictionMultiplier) ? options.frictionMultiplier : 1;
+    const step = deltaDeg * frictionMult;
+    ring.angle = normalizeAngle(ring.angle + step);
+    return ring;
+  }
+
+  function rotateActiveRing(rig, deltaDeg, options = {}) {
+    const node = getActiveNode(rig);
+    if (!node) return null;
+    return rotateRing(node, node.selectedRingIndex, deltaDeg, options);
+  }
+
+  function setRingAngle(node, ringIndex, angleDeg) {
+    if (!node || !node.rings || !node.rings[ringIndex]) return null;
+    const ring = node.rings[ringIndex];
+    ring.angle = normalizeAngle(angleDeg);
+    return ring;
+  }
+
   function getActiveNode(rig) {
     if (!rig || !rig.nodes || rig.nodes.length === 0) return null;
     const idx = Math.max(0, Math.min(rig.activeNodeIndex || 0, rig.nodes.length - 1));
@@ -101,6 +132,10 @@
     createAstrolabeNode,
     createAstrolabeRig,
     getActiveNode,
+    selectRing,
+    rotateRing,
+    rotateActiveRing,
+    setRingAngle,
     updateNodeAnimations,
   };
 });

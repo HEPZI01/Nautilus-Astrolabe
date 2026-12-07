@@ -44,5 +44,16 @@ suite.test('AstrolabeSystem creates astrolabe rig with active node', ({ assert }
   assert.strictEqual(active.rings[2].name, 'Inner Altitude');
 });
 
+suite.test('Ring rotation controls rotate and switch rings via keyboard', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  const node = AstrolabeSystem.getActiveNode(engine.rig);
+  const startAngle = node.rings[0].angle;
+  engine.handleKeyDown('d');
+  assert.strictEqual(node.rings[0].angle, AstrolabeSystem.normalizeAngle(startAngle + 10));
+  engine.handleKeyDown('ArrowDown');
+  assert.strictEqual(node.selectedRingIndex, 1);
+});
+
 const result = suite.run();
 module.exports = result;
