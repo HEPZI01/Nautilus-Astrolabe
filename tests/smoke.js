@@ -161,5 +161,26 @@ suite.test('Countdown to dawn ticks down and triggers GAME_OVER on expiration', 
   assert.strictEqual(engine.state, GAME_STATES.GAME_OVER);
 });
 
+suite.test('Mission progress reaches 100% when chambers stabilized, nodes locked, and stars triangulated', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  for (const chamber of engine.ballastSystem.chambers) {
+    BallastSystem.setBallastLevel(chamber, chamber.targetBallast);
+  }
+  for (const node of engine.rig.nodes) {
+    node.stability = 1;
+    for (const ring of node.rings) {
+      ring.angle = ring.targetAngle;
+      AstrolabeSystem.evaluateRingAlignment(ring);
+    }
+    AstrolabeSystem.confirmNodeAlignment(node);
+  }
+  TriangulationSystem.selectStar(engine.starMap, 'polaris');
+  TriangulationSystem.selectStar(engine.starMap, 'vega');
+  TriangulationSystem.selectStar(engine.starMap, 'altair');
+  engine.update(0.05);
+  assert.strictEqual(engine.missionProgress, 1);
+});
+
 const result = suite.run();
 module.exports = result;

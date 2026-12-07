@@ -109,6 +109,33 @@
       }
     }
 
+    computeMissionProgress() {
+      const chambers = this.ballastSystem && this.ballastSystem.chambers ? this.ballastSystem.chambers : [];
+      const nodes = this.rig && this.rig.nodes ? this.rig.nodes : [];
+      const totalWeight = chambers.length + nodes.length * 2 + 2;
+      if (totalWeight <= 0) {
+        this.missionProgress = 0;
+        return 0;
+      }
+      let earned = 0;
+      for (const c of chambers) {
+        if (c.stabilized) earned += 1;
+      }
+      for (const n of nodes) {
+        if (n.locked) {
+          earned += 2;
+        } else if (n.rings && n.rings.length > 0) {
+          const alignedCount = n.rings.filter((r) => r.aligned).length;
+          earned += (alignedCount / n.rings.length) * 1.2;
+        }
+      }
+      if (this.starMap && this.starMap.triangulated) {
+        earned += 2;
+      }
+      this.missionProgress = Math.min(1, Math.max(0, earned / totalWeight));
+      return this.missionProgress;
+    }
+
     getHudSnapshot() {
       const node = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
       const chamber = node && BallastSys.getChamberForNode ? BallastSys.getChamberForNode(this.ballastSystem, node) : null;
@@ -420,6 +447,7 @@
       if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL) {
         this.timeRemaining = Math.max(0, this.timeRemaining - clampedDt);
         this.evaluateIncrementalScoring();
+        this.computeMissionProgress();
         if (this.timeRemaining <= 0) {
           this.triggerGameOver('Dawn broke over the trench before triangulation completed.');
         }
