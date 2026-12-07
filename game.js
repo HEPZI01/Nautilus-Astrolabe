@@ -621,15 +621,42 @@
         timeBonus: 0,
         hazardAvoidance: 0,
       };
+      this.feedbackPulses = [];
+      this.statusBanner = { text: '', tone: 'info', timer: 0 };
       this.loadLevel(0);
       this.failureReason = '';
       this.setState(withTutorial ? GAME_STATES.TUTORIAL : GAME_STATES.PLAYING);
+    }
+
+    restartLevel() {
+      const targetLevel = this.currentLevelIndex || 0;
+      const keepTutorial = this.state === GAME_STATES.TUTORIAL;
+      this.feedbackPulses = [];
+      this.statusBanner = { text: 'Sector reset — rigs ready.', tone: 'info', timer: 1.8 };
+      this.failureReason = '';
+      if (targetLevel === 0) {
+        this.score = 0;
+        this.scoreBreakdown = {
+          ringAlignment: 0,
+          ballastStability: 0,
+          triangulation: 0,
+          timeBonus: 0,
+          hazardAvoidance: 0,
+        };
+      }
+      this.loadLevel(targetLevel);
+      this.setState(keepTutorial ? GAME_STATES.TUTORIAL : GAME_STATES.PLAYING);
+      return true;
     }
 
     handleKeyDown(key) {
       const lower = String(key).toLowerCase();
       if (lower === 'p') {
         this.togglePause();
+        return true;
+      }
+      if (lower === 'r' && this.state !== GAME_STATES.WELCOME) {
+        this.restartLevel();
         return true;
       }
       if (this.state !== GAME_STATES.PLAYING && this.state !== GAME_STATES.TUTORIAL) {
@@ -1482,11 +1509,14 @@
     if (dom.btnHudPause) {
       dom.btnHudPause.addEventListener('click', () => engine.togglePause());
     }
+    if (dom.btnHudRestart) {
+      dom.btnHudRestart.addEventListener('click', () => engine.restartLevel());
+    }
     if (dom.btnNextLevel) {
       dom.btnNextLevel.addEventListener('click', () => engine.advanceToNextLevel());
     }
     if (dom.btnLevelRestart) {
-      dom.btnLevelRestart.addEventListener('click', () => engine.startNewMission(false));
+      dom.btnLevelRestart.addEventListener('click', () => engine.restartLevel());
     }
     if (dom.btnVictoryReplay) {
       dom.btnVictoryReplay.addEventListener('click', () => engine.startNewMission(false));
@@ -1495,11 +1525,7 @@
       dom.btnVictoryMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));
     }
     if (dom.btnGameoverRetry) {
-      dom.btnGameoverRetry.addEventListener('click', () => {
-        engine.loadLevel(engine.currentLevelIndex);
-        engine.failureReason = '';
-        engine.setState(GAME_STATES.PLAYING);
-      });
+      dom.btnGameoverRetry.addEventListener('click', () => engine.restartLevel());
     }
     if (dom.btnGameoverRestart) {
       dom.btnGameoverRestart.addEventListener('click', () => engine.startNewMission(false));
@@ -1511,10 +1537,7 @@
       dom.btnPauseResume.addEventListener('click', () => engine.togglePause());
     }
     if (dom.btnPauseRestart) {
-      dom.btnPauseRestart.addEventListener('click', () => {
-        engine.loadLevel(engine.currentLevelIndex);
-        engine.setState(GAME_STATES.PLAYING);
-      });
+      dom.btnPauseRestart.addEventListener('click', () => engine.restartLevel());
     }
     if (dom.btnPauseMenu) {
       dom.btnPauseMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));

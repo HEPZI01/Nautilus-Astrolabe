@@ -55,5 +55,23 @@ suite.test('Timer expiration transitions engine to GAME_OVER', ({ assert }) => {
   assert.ok(engine.failureReason.length > 0);
 });
 
+suite.test('Instant restart resets timer, hull, nodes, and clears GAME_OVER', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.loadLevel(1);
+  engine.timeRemaining = 10;
+  engine.hullIntegrity = 20;
+  engine.rig.nodes[0].locked = true;
+  engine.triggerGameOver('Test failure');
+  assert.strictEqual(engine.state, GAME_STATES.GAME_OVER);
+
+  engine.handleKeyDown('r');
+  assert.strictEqual(engine.state, GAME_STATES.PLAYING);
+  assert.strictEqual(engine.currentLevelIndex, 1);
+  assert.strictEqual(engine.hullIntegrity, 100);
+  assert.strictEqual(engine.timeRemaining, 135);
+  assert.strictEqual(engine.rig.nodes[0].locked, false);
+});
+
 const result = suite.run();
 module.exports = result;
