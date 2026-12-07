@@ -54,11 +54,33 @@
     return system.chambers.find((c) => c.nodeId === node.id) || system.chambers[0] || null;
   }
 
+  function adjustBallast(chamber, delta, options = {}) {
+    if (!chamber) return null;
+    if (!chamber.valveOpen && !options.force) return chamber;
+    chamber.ballastLevel = clamp(chamber.ballastLevel + delta, 0, 100);
+    return chamber;
+  }
+
+  function setBallastLevel(chamber, level) {
+    if (!chamber) return null;
+    chamber.ballastLevel = clamp(level, 0, 100);
+    return chamber;
+  }
+
+  function toggleChamberValve(chamber) {
+    if (!chamber) return false;
+    chamber.valveOpen = !chamber.valveOpen;
+    return chamber.valveOpen;
+  }
+
   return {
     clamp,
     createBallastChamber,
     createBallastSystem,
     getChamberById,
     getChamberForNode,
+    adjustBallast,
+    setBallastLevel,
+    toggleChamberValve,
   };
 });

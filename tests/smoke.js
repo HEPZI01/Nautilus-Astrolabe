@@ -63,5 +63,22 @@ suite.test('BallastSystem links chambers to astrolabe nodes', ({ assert }) => {
   assert.strictEqual(chamber.ballastLevel, 40);
 });
 
+suite.test('Ballast controls adjust level via W/S and toggle valve via E', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  const node = AstrolabeSystem.getActiveNode(engine.rig);
+  const chamber = BallastSystem.getChamberForNode(engine.ballastSystem, node);
+  const initial = chamber.ballastLevel;
+  engine.handleKeyDown('w');
+  assert.strictEqual(chamber.ballastLevel, initial + 5);
+  engine.handleKeyDown('e');
+  assert.strictEqual(chamber.valveOpen, false);
+  engine.handleKeyDown('s');
+  assert.strictEqual(chamber.ballastLevel, initial + 5);
+  engine.handleKeyDown('e');
+  engine.handleKeyDown('s');
+  assert.strictEqual(chamber.ballastLevel, initial);
+});
+
 const result = suite.run();
 module.exports = result;

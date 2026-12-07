@@ -164,6 +164,21 @@
         AstrolabeSys.rotateActiveRing(this.rig, 10);
         return true;
       }
+      if (lower === 'w') {
+        const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
+        BallastSys.adjustBallast(chamber, 5);
+        return true;
+      }
+      if (lower === 's') {
+        const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
+        BallastSys.adjustBallast(chamber, -5);
+        return true;
+      }
+      if (lower === 'e') {
+        const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
+        BallastSys.toggleChamberValve(chamber);
+        return true;
+      }
       if (key === 'ArrowUp') {
         AstrolabeSys.selectRing(activeNode, activeNode.selectedRingIndex - 1);
         return true;
