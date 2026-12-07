@@ -22,6 +22,11 @@
       ? require('./triangulation.js')
       : (typeof globalThis !== 'undefined' && globalThis.TriangulationSystem) || {};
 
+  const LevelCatalogSys =
+    typeof module === 'object' && module.exports
+      ? require('./levels.js')
+      : (typeof globalThis !== 'undefined' && globalThis.LevelCatalog) || {};
+
   const GAME_STATES = {
     WELCOME: 'WELCOME',
     TUTORIAL: 'TUTORIAL',
@@ -48,23 +53,11 @@
       this.bestScore = this.loadBestScore();
       this.dom = options.dom || null;
       this.environment = this.createEnvironment();
-      this.rig = AstrolabeSys.createAstrolabeRig
-        ? AstrolabeSys.createAstrolabeRig([
-            { id: 'node-1', label: 'Observatory West', x: 290, y: 400, chamberId: 'chamber-1' },
-            { id: 'node-2', label: 'Observatory East', x: 650, y: 400, chamberId: 'chamber-2' },
-          ])
-        : { nodes: [], activeNodeIndex: 0 };
-      this.ballastSystem = BallastSys.createBallastSystem
-        ? BallastSys.createBallastSystem([
-            { id: 'chamber-1', label: 'West Ballast', nodeId: 'node-1', ballastLevel: 32, targetBallast: 62 },
-            { id: 'chamber-2', label: 'East Ballast', nodeId: 'node-2', ballastLevel: 76, targetBallast: 44 },
-          ])
-        : { chambers: [], activeChamberIndex: 0 };
-      this.starMap = TriangulationSys.createStarMap ? TriangulationSys.createStarMap() : null;
       this.feedbackPulses = [];
       this.statusBanner = { text: '', tone: 'info', timer: 0 };
       this.currentLevelIndex = 0;
       this.currentLevelName = '1 · Abyssal Observatory';
+      this.currentObjective = '';
       this.levelDuration = 180;
       this.timeRemaining = 180;
       this.failureReason = '';
@@ -77,6 +70,28 @@
         hazardAvoidance: 0,
       };
       this.missionProgress = 0;
+      this.loadLevel(0);
+    }
+
+    loadLevel(levelIndex) {
+      const cfg = LevelCatalogSys.getLevelConfig ? LevelCatalogSys.getLevelConfig(levelIndex) : null;
+      if (!cfg) return false;
+      this.currentLevelIndex = levelIndex;
+      this.currentLevelName = cfg.name;
+      this.currentObjective = cfg.objective;
+      this.levelDuration = cfg.timeLimit;
+      this.timeRemaining = cfg.timeLimit;
+      this.rig = AstrolabeSys.createAstrolabeRig(cfg.nodes);
+      this.ballastSystem = BallastSys.createBallastSystem(cfg.chambers);
+      this.starMap = TriangulationSys.createStarMap(cfg.starMap);
+      if (BallastSys.syncChambersToNodes) {
+        BallastSys.syncChambersToNodes(this.ballastSystem, this.rig);
+      }
+      for (const node of this.rig.nodes) {
+        AstrolabeSys.evaluateNodeAlignment(node);
+      }
+      this.computeMissionProgress();
+      return true;
     }
 
     awardPoints(amount, category = 'ringAlignment') {
@@ -315,7 +330,15 @@
     }
 
     startNewMission(withTutorial = false) {
-      this.timeRemaining = this.levelDuration;
+      this.score = 0;
+      this.scoreBreakdown = {
+        ringAlignment: 0,
+        ballastStability: 0,
+        triangulation: 0,
+        timeBonus: 0,
+        hazardAvoidance: 0,
+      };
+      this.loadLevel(0);
       this.failureReason = '';
       this.setState(withTutorial ? GAME_STATES.TUTORIAL : GAME_STATES.PLAYING);
     }
@@ -825,6 +848,26 @@
       ctx.restore();
     }
 
+    renderObjectiveStrip(ctx) {
+      if (!this.currentObjective) return;
+      ctx.save();
+      ctx.fillStyle = 'rgba(4, 16, 30, 0.8)';
+      ctx.strokeStyle = 'rgba(24, 224, 216, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(24, 20, this.logicalWidth - 48, 38);
+      ctx.strokeRect(24, 20, this.logicalWidth - 48, 38);
+
+      ctx.fillStyle = '#d4a84f';
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('OBJECTIVE:', 38, 43);
+
+      ctx.fillStyle = '#cdecf7';
+      ctx.font = '500 13px "Segoe UI", sans-serif';
+      ctx.fillText(this.currentObjective, 122, 43);
+      ctx.restore();
+    }
+
     renderFeedbackEffects(ctx) {
       for (const pulse of this.feedbackPulses) {
         ctx.save();
@@ -868,6 +911,7 @@
       this.renderEnvironment(ctx);
 
       if (this.state !== GAME_STATES.WELCOME) {
+        this.renderObjectiveStrip(ctx);
         this.renderAstrolabeRig(ctx);
         this.renderBallastChambers(ctx);
         this.renderStarMap(ctx);

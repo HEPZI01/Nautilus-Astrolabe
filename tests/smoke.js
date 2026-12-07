@@ -4,6 +4,7 @@ const { createSuite } = require('./harness.js');
 const AstrolabeSystem = require('../astrolabe.js');
 const BallastSystem = require('../ballast.js');
 const TriangulationSystem = require('../triangulation.js');
+const LevelCatalog = require('../levels.js');
 const { GAME_STATES, NautilusEngine } = require('../game.js');
 
 const suite = createSuite('Smoke Tests');
@@ -180,6 +181,15 @@ suite.test('Mission progress reaches 100% when chambers stabilized, nodes locked
   TriangulationSystem.selectStar(engine.starMap, 'altair');
   engine.update(0.05);
   assert.strictEqual(engine.missionProgress, 1);
+});
+
+suite.test('LevelCatalog loads Abyssal Observatory with 2 nodes and relaxed timer', ({ assert }) => {
+  const lvl1 = LevelCatalog.getLevelConfig(0);
+  assert.strictEqual(lvl1.id, 'abyssal-observatory');
+  assert.strictEqual(lvl1.nodes.length, 2);
+  assert.strictEqual(lvl1.chambers.length, 2);
+  assert.strictEqual(lvl1.hazardsEnabled, false);
+  assert.strictEqual(lvl1.timeLimit, 180);
 });
 
 const result = suite.run();
