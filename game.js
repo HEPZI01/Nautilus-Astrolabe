@@ -208,7 +208,19 @@
       this.elapsedTime += clampedDt;
       this.updateEnvironment(clampedDt);
       if (this.rig && AstrolabeSys.updateNodeAnimations) {
+        if (BallastSys.syncChambersToNodes) {
+          BallastSys.syncChambersToNodes(this.ballastSystem, this.rig);
+        }
         for (const node of this.rig.nodes) {
+          // Unstable chambers induce slight drift on unlocked rings
+          if (!node.locked && node.stability < 0.65 && (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL)) {
+            const drift = (0.65 - node.stability) * 14 * clampedDt;
+            const ring = node.rings[node.selectedRingIndex];
+            if (ring) {
+              ring.angle = AstrolabeSys.normalizeAngle(ring.angle + drift);
+              AstrolabeSys.evaluateRingAlignment(ring);
+            }
+          }
           AstrolabeSys.updateNodeAnimations(node, clampedDt);
         }
       }

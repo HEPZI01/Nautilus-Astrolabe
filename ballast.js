@@ -54,16 +54,49 @@
     return system.chambers.find((c) => c.nodeId === node.id) || system.chambers[0] || null;
   }
 
+  function calculateChamberPressure(chamber) {
+    if (!chamber) return 0;
+    const ambientAtm = 1 + chamber.depthMeters / 10;
+    const ballastDelta = chamber.ballastLevel - chamber.targetBallast;
+    // Balanced chamber matches ambient hydrostatic equilibrium; imbalance spikes or drops internal psi
+    return Math.round((ambientAtm + ballastDelta * 1.45) * 10) / 10;
+  }
+
+  function evaluateChamberStability(chamber) {
+    if (!chamber) return 0;
+    const diff = Math.abs(chamber.ballastLevel - chamber.targetBallast);
+    const stability = clamp(1 - diff / 45, 0.1, 1);
+    chamber.targetPressure = Math.round((1 + chamber.depthMeters / 10) * 10) / 10;
+    chamber.pressure = calculateChamberPressure(chamber);
+    chamber.stability = Number(stability.toFixed(3));
+    chamber.stabilized = diff <= chamber.tolerance && chamber.stability >= 0.7;
+    chamber.warning = chamber.stability < 0.55;
+    return chamber.stability;
+  }
+
+  function syncChambersToNodes(ballastSystem, rig) {
+    if (!ballastSystem || !rig || !rig.nodes) return;
+    for (const node of rig.nodes) {
+      const chamber = getChamberForNode(ballastSystem, node);
+      if (chamber) {
+        evaluateChamberStability(chamber);
+        node.stability = chamber.stability;
+      }
+    }
+  }
+
   function adjustBallast(chamber, delta, options = {}) {
     if (!chamber) return null;
     if (!chamber.valveOpen && !options.force) return chamber;
     chamber.ballastLevel = clamp(chamber.ballastLevel + delta, 0, 100);
+    evaluateChamberStability(chamber);
     return chamber;
   }
 
   function setBallastLevel(chamber, level) {
     if (!chamber) return null;
     chamber.ballastLevel = clamp(level, 0, 100);
+    evaluateChamberStability(chamber);
     return chamber;
   }
 
@@ -79,6 +112,9 @@
     createBallastSystem,
     getChamberById,
     getChamberForNode,
+    calculateChamberPressure,
+    evaluateChamberStability,
+    syncChambersToNodes,
     adjustBallast,
     setBallastLevel,
     toggleChamberValve,
