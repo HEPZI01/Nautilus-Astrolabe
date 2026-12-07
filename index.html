@@ -132,6 +132,35 @@
           </div>
         </div>
       </section>
+
+      <section id="gameover-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="gameover-title">
+        <div class="overlay-card overlay-danger">
+          <div class="eyebrow">EXPEDITION LOST</div>
+          <h1 id="gameover-title">MISSION FAILED</h1>
+          <p id="gameover-reason" class="subtitle">Dawn broke before triangulation completed.</p>
+          <div class="best-score-bar">
+            Expedition Score: <strong id="gameover-score">0</strong> · Best Score: <strong id="gameover-best-score">0</strong>
+          </div>
+          <div class="action-row">
+            <button id="btn-gameover-retry" class="btn btn-primary" type="button">Retry Sector</button>
+            <button id="btn-gameover-restart" class="btn btn-secondary" type="button">Restart Expedition</button>
+            <button id="btn-gameover-menu" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="paused-screen" class="overlay-screen hidden" role="dialog" aria-labelledby="paused-title">
+        <div class="overlay-card">
+          <div class="eyebrow">CHAMBER VALVES SEALED</div>
+          <h1 id="paused-title">EXPEDITION PAUSED</h1>
+          <p class="subtitle">All countdown clocks and depth-gradient sweeps are suspended.</p>
+          <div class="action-row">
+            <button id="btn-pause-resume" class="btn btn-primary" type="button">Resume (P)</button>
+            <button id="btn-pause-restart" class="btn btn-secondary" type="button">Restart Sector (R)</button>
+            <button id="btn-pause-menu" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 

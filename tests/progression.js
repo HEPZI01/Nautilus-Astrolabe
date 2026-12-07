@@ -52,6 +52,7 @@ suite.test('Timer expiration transitions engine to GAME_OVER', ({ assert }) => {
   engine.timeRemaining = 0.05;
   engine.update(0.1);
   assert.strictEqual(engine.state, GAME_STATES.GAME_OVER);
+  assert.ok(engine.failureReason.length > 0);
 });
 
 const result = suite.run();

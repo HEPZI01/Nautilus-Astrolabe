@@ -299,3 +299,12 @@ body {
 .summary-row strong {
   color: var(--ok-green);
 }
+
+.overlay-danger {
+  border-color: rgba(255, 93, 108, 0.55);
+}
+
+.overlay-danger h1 {
+  color: var(--danger-red);
+  text-shadow: 0 2px 16px rgba(255, 93, 108, 0.35);
+}

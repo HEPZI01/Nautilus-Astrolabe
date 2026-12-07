@@ -546,6 +546,19 @@
       if (this.dom.welcomeBestScore) {
         this.dom.welcomeBestScore.textContent = String(Math.floor(this.bestScore));
       }
+      if (this.dom.gameoverScreen) {
+        this.dom.gameoverScreen.classList.toggle('hidden', this.state !== GAME_STATES.GAME_OVER);
+        if (this.state === GAME_STATES.GAME_OVER) {
+          if (this.dom.gameoverReason) {
+            this.dom.gameoverReason.textContent = this.failureReason || 'Mission parameters exceeded.';
+          }
+          if (this.dom.gameoverScore) this.dom.gameoverScore.textContent = String(Math.floor(this.score));
+          if (this.dom.gameoverBestScore) this.dom.gameoverBestScore.textContent = String(Math.floor(this.bestScore));
+        }
+      }
+      if (this.dom.pausedScreen) {
+        this.dom.pausedScreen.classList.toggle('hidden', this.state !== GAME_STATES.PAUSED);
+      }
       this.updateHudDom();
     }
 
@@ -1447,6 +1460,17 @@
       victoryBestScore: document.getElementById('victory-best-score'),
       btnVictoryReplay: document.getElementById('btn-victory-replay'),
       btnVictoryMenu: document.getElementById('btn-victory-menu'),
+      gameoverScreen: document.getElementById('gameover-screen'),
+      gameoverReason: document.getElementById('gameover-reason'),
+      gameoverScore: document.getElementById('gameover-score'),
+      gameoverBestScore: document.getElementById('gameover-best-score'),
+      btnGameoverRetry: document.getElementById('btn-gameover-retry'),
+      btnGameoverRestart: document.getElementById('btn-gameover-restart'),
+      btnGameoverMenu: document.getElementById('btn-gameover-menu'),
+      pausedScreen: document.getElementById('paused-screen'),
+      btnPauseResume: document.getElementById('btn-pause-resume'),
+      btnPauseRestart: document.getElementById('btn-pause-restart'),
+      btnPauseMenu: document.getElementById('btn-pause-menu'),
     };
     const engine = new NautilusEngine({ canvas, dom });
     if (dom.btnStartMission) {
@@ -1469,6 +1493,31 @@
     }
     if (dom.btnVictoryMenu) {
       dom.btnVictoryMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));
+    }
+    if (dom.btnGameoverRetry) {
+      dom.btnGameoverRetry.addEventListener('click', () => {
+        engine.loadLevel(engine.currentLevelIndex);
+        engine.failureReason = '';
+        engine.setState(GAME_STATES.PLAYING);
+      });
+    }
+    if (dom.btnGameoverRestart) {
+      dom.btnGameoverRestart.addEventListener('click', () => engine.startNewMission(false));
+    }
+    if (dom.btnGameoverMenu) {
+      dom.btnGameoverMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));
+    }
+    if (dom.btnPauseResume) {
+      dom.btnPauseResume.addEventListener('click', () => engine.togglePause());
+    }
+    if (dom.btnPauseRestart) {
+      dom.btnPauseRestart.addEventListener('click', () => {
+        engine.loadLevel(engine.currentLevelIndex);
+        engine.setState(GAME_STATES.PLAYING);
+      });
+    }
+    if (dom.btnPauseMenu) {
+      dom.btnPauseMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));
     }
     window.addEventListener('keydown', (evt) => {
       if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {
