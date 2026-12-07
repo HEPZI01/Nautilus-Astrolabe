@@ -264,6 +264,10 @@
               this.awardPoints(100, 'ringAlignment');
             }
           }
+          if (node.locked && !node._lockScored) {
+            node._lockScored = true;
+            this.awardPoints(250, 'ringAlignment');
+          }
         }
       }
       if (this.ballastSystem && this.ballastSystem.chambers) {
@@ -273,6 +277,10 @@
             this.awardPoints(150, 'ballastStability');
           }
         }
+      }
+      if (this.starMap && this.starMap.triangulated && !this.starMap._scored) {
+        this.starMap._scored = true;
+        this.awardPoints(400, 'triangulation');
       }
     }
 
@@ -491,6 +499,19 @@
       this.syncDomOverlays();
     }
 
+    getPerformanceSummary() {
+      const b = this.scoreBreakdown || {};
+      return {
+        ringAlignment: Math.floor(b.ringAlignment || 0),
+        ballastStability: Math.floor(b.ballastStability || 0),
+        triangulation: Math.floor(b.triangulation || 0),
+        timeBonus: Math.floor(b.timeBonus || 0),
+        hazardAvoidance: Math.floor(b.hazardAvoidance || 0),
+        totalScore: Math.floor(this.score),
+        bestScore: Math.floor(this.bestScore),
+      };
+    }
+
     syncDomOverlays() {
       if (!this.dom) return;
       if (this.dom.welcomeScreen) {
@@ -498,6 +519,25 @@
       }
       if (this.dom.levelCompleteScreen) {
         this.dom.levelCompleteScreen.classList.toggle('hidden', this.state !== GAME_STATES.LEVEL_COMPLETE);
+      }
+      if (this.dom.victoryScreen) {
+        this.dom.victoryScreen.classList.toggle('hidden', this.state !== GAME_STATES.VICTORY);
+        if (this.state === GAME_STATES.VICTORY) {
+          const sum = this.getPerformanceSummary();
+          if (this.dom.victoryTotalScore) this.dom.victoryTotalScore.textContent = String(sum.totalScore);
+          if (this.dom.victoryBestScore) this.dom.victoryBestScore.textContent = String(sum.bestScore);
+          if (this.dom.victoryBreakdown) {
+            this.dom.victoryBreakdown.innerHTML = [
+              ['Ring Alignment', sum.ringAlignment],
+              ['Ballast Stability', sum.ballastStability],
+              ['Star Triangulation', sum.triangulation],
+              ['Dawn Speed Bonus', sum.timeBonus],
+              ['Hazard Avoidance', sum.hazardAvoidance],
+            ]
+              .map(([label, val]) => `<div class="summary-row"><span>${label}</span><strong>+${val}</strong></div>`)
+              .join('');
+          }
+        }
       }
       if (this.dom.levelCompleteSummary && this.state === GAME_STATES.LEVEL_COMPLETE) {
         this.dom.levelCompleteSummary.textContent =
@@ -639,7 +679,7 @@
       if (key === ' ') {
         const res = AstrolabeSys.confirmNodeAlignment(activeNode);
         if (res.success && !res.alreadyLocked) {
-          this.awardPoints(250, 'ringAlignment');
+          this.evaluateIncrementalScoring();
           this.spawnFeedbackPulse(activeNode.x, activeNode.y, '#4de89f', activeNode.radius * 1.65);
           this.showStatusBanner(`${activeNode.label} locked & aligned! (+250)`, 'success');
         } else if (res.reason === 'chamber-unstable') {
@@ -666,7 +706,7 @@
             const cx = p.x + p.width / 2;
             const cy = p.y + p.height / 2;
             if (res.validation.valid) {
-              this.awardPoints(400, 'triangulation');
+              this.evaluateIncrementalScoring();
               this.spawnFeedbackPulse(cx, cy, '#4de89f', 180);
               this.showStatusBanner('Celestial bearing triangulated! (+400)', 'success');
             } else {
@@ -1401,6 +1441,12 @@
       levelCompleteSummary: document.getElementById('level-complete-summary'),
       btnNextLevel: document.getElementById('btn-next-level'),
       btnLevelRestart: document.getElementById('btn-level-restart'),
+      victoryScreen: document.getElementById('victory-screen'),
+      victoryBreakdown: document.getElementById('victory-breakdown'),
+      victoryTotalScore: document.getElementById('victory-total-score'),
+      victoryBestScore: document.getElementById('victory-best-score'),
+      btnVictoryReplay: document.getElementById('btn-victory-replay'),
+      btnVictoryMenu: document.getElementById('btn-victory-menu'),
     };
     const engine = new NautilusEngine({ canvas, dom });
     if (dom.btnStartMission) {
@@ -1417,6 +1463,12 @@
     }
     if (dom.btnLevelRestart) {
       dom.btnLevelRestart.addEventListener('click', () => engine.startNewMission(false));
+    }
+    if (dom.btnVictoryReplay) {
+      dom.btnVictoryReplay.addEventListener('click', () => engine.startNewMission(false));
+    }
+    if (dom.btnVictoryMenu) {
+      dom.btnVictoryMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));
     }
     window.addEventListener('keydown', (evt) => {
       if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {

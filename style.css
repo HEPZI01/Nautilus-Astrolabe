@@ -273,3 +273,29 @@ body {
   color: var(--abyss-glow);
   border-color: rgba(24, 224, 216, 0.45);
 }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(7, 27, 46, 0.78);
+  border: 1px solid rgba(212, 168, 79, 0.25);
+  font-size: 0.85rem;
+}
+
+.summary-row span {
+  color: var(--text-muted);
+}
+
+.summary-row strong {
+  color: var(--ok-green);
+}
