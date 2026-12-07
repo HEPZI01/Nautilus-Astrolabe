@@ -525,6 +525,12 @@
       ctx.textAlign = 'left';
       ctx.fillText('CELESTIAL STAR MAP', p.x + 14, p.y + 22);
 
+      ctx.fillStyle = '#26f0e8';
+      ctx.font = '600 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      const curText = this.starMap.currentBearing !== null ? `${Math.round(this.starMap.currentBearing)}°` : '--';
+      ctx.fillText(`Target: ${this.starMap.targetBearing}° | Cur: ${curText}`, p.x + p.width - 14, p.y + 22);
+
       // Draw stars and coordinates
       for (const star of this.starMap.stars) {
         const pos = TriangulationSys.getStarCanvasPosition(this.starMap, star);

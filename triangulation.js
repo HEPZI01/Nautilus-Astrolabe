@@ -54,9 +54,42 @@
     };
   }
 
+  function normalizeBearing(deg) {
+    const wrapped = ((deg % 360) + 360) % 360;
+    return Math.round(wrapped * 10) / 10;
+  }
+
+  function calculateBearing(starA, starB) {
+    if (!starA || !starB) return 0;
+    const dx = starB.nx - starA.nx;
+    const dy = starB.ny - starA.ny;
+    // Compass azimuth: North (0 deg) is -y, East (90 deg) is +x
+    const rad = Math.atan2(dx, -dy);
+    return normalizeBearing((rad * 180) / Math.PI);
+  }
+
+  function calculateTriangleBearing(stars) {
+    if (!Array.isArray(stars) || stars.length < 3) return null;
+    const [a, b, c] = stars;
+    const cx = (a.nx + b.nx + c.nx) / 3;
+    const cy = (a.ny + b.ny + c.ny) / 3;
+    // Vector from centroid toward apex (first selected star) gives primary celestial bearing
+    const rad = Math.atan2(a.nx - cx, -(a.ny - cy));
+    return normalizeBearing((rad * 180) / Math.PI);
+  }
+
+  function bearingDifference(a, b) {
+    const diff = Math.abs(((a - b + 540) % 360) - 180);
+    return Math.round(diff * 10) / 10;
+  }
+
   return {
     createStarMap,
     getStarById,
     getStarCanvasPosition,
+    normalizeBearing,
+    calculateBearing,
+    calculateTriangleBearing,
+    bearingDifference,
   };
 });

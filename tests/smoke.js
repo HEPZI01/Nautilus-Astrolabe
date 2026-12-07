@@ -100,5 +100,13 @@ suite.test('TriangulationSystem creates celestial star map with coordinates', ({
   assert.ok(polaris.ra && polaris.dec);
 });
 
+suite.test('TriangulationSystem calculates star-to-star and triad bearings', ({ approxEqual }) => {
+  const north = { nx: 0.5, ny: 0.1 };
+  const east = { nx: 0.9, ny: 0.1 };
+  approxEqual(TriangulationSystem.calculateBearing(north, east), 90, 0.1, 'eastward bearing');
+  const south = { nx: 0.5, ny: 0.9 };
+  approxEqual(TriangulationSystem.calculateBearing(north, south), 180, 0.1, 'southward bearing');
+});
+
 const result = suite.run();
 module.exports = result;
