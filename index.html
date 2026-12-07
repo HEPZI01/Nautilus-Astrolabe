@@ -10,6 +10,46 @@
   <div id="app-shell">
     <main id="stage-wrap">
       <canvas id="game-canvas" width="1280" height="760" aria-label="Nautilus Astrolabe Game Canvas"></canvas>
+
+      <section id="welcome-screen" class="overlay-screen" role="dialog" aria-labelledby="welcome-title">
+        <div class="overlay-card">
+          <div class="eyebrow">PROJECT G0705 · ABYSSAL TRENCH OBSERVATORY</div>
+          <h1 id="welcome-title">NAUTILUS ASTROLABE</h1>
+          <p class="subtitle">
+            Operate chamber-ballast astrolabe rigs across abyssal trench vents.
+            Align altitude rings, stabilize chamber pressure, alternate room friction states,
+            and triangulate star bearings before dawn breaks over the surface.
+          </p>
+
+          <div class="briefing-grid">
+            <div class="brief-item">
+              <span class="brief-title">Altitude Rings</span>
+              <span class="brief-desc">Rotate outer, middle, and inner brass rings to cyan target notches.</span>
+            </div>
+            <div class="brief-item">
+              <span class="brief-title">Chamber Ballast</span>
+              <span class="brief-desc">Balance ballast valves to lock node pressure and eliminate drift.</span>
+            </div>
+            <div class="brief-item">
+              <span class="brief-title">Star Bearings</span>
+              <span class="brief-desc">Triangulate three celestial beacons matching the target constellation bearing.</span>
+            </div>
+            <div class="brief-item">
+              <span class="brief-title">Depth &amp; Friction</span>
+              <span class="brief-desc">Switch High / Zero friction states in Level 2 to dodge crushing gradients.</span>
+            </div>
+          </div>
+
+          <div class="best-score-bar">
+            Best Expedition Score: <strong id="welcome-best-score">0</strong>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-start-mission" class="btn btn-primary" type="button">Launch Expedition</button>
+            <button id="btn-start-tutorial" class="btn btn-secondary" type="button">Guided Tutorial</button>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 

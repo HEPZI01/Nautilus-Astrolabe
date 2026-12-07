@@ -17,6 +17,8 @@
     GAME_OVER: 'GAME_OVER',
   };
 
+  const STORAGE_KEY = 'nautilus_astrolabe_best_score_v1';
+
   class NautilusEngine {
     constructor(options = {}) {
       this.logicalWidth = options.width || 1280;
@@ -28,6 +30,52 @@
       this.lastTimestamp = 0;
       this.rafId = null;
       this.running = false;
+      this.bestScore = this.loadBestScore();
+      this.dom = options.dom || null;
+    }
+
+    loadBestScore() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const val = Number(localStorage.getItem(STORAGE_KEY) || '0');
+          return Number.isFinite(val) ? val : 0;
+        }
+      } catch (_err) {
+        return 0;
+      }
+      return 0;
+    }
+
+    saveBestScore(score) {
+      if (score > this.bestScore) {
+        this.bestScore = score;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(STORAGE_KEY, String(Math.floor(score)));
+          }
+        } catch (_err) {
+          // Ignore storage quota or private-mode errors
+        }
+      }
+    }
+
+    setState(nextState) {
+      this.state = nextState;
+      this.syncDomOverlays();
+    }
+
+    syncDomOverlays() {
+      if (!this.dom) return;
+      if (this.dom.welcomeScreen) {
+        this.dom.welcomeScreen.classList.toggle('hidden', this.state !== GAME_STATES.WELCOME);
+      }
+      if (this.dom.welcomeBestScore) {
+        this.dom.welcomeBestScore.textContent = String(Math.floor(this.bestScore));
+      }
+    }
+
+    startNewMission(withTutorial = false) {
+      this.setState(withTutorial ? GAME_STATES.TUTORIAL : GAME_STATES.PLAYING);
     }
 
     resize(displayWidth, displayHeight, dpr = 1) {
@@ -61,10 +109,22 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(18, 18, this.logicalWidth - 36, this.logicalHeight - 36);
 
-      ctx.fillStyle = '#9fe9f0';
-      ctx.font = '600 18px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('NAUTILUS ASTROLABE — CANVAS INITIALIZED', this.logicalWidth / 2, this.logicalHeight / 2);
+      // Decorative rotating astrolabe crest in background
+      ctx.save();
+      ctx.translate(this.logicalWidth / 2, this.logicalHeight / 2);
+      const radii = [250, 195, 140];
+      radii.forEach((r, idx) => {
+        ctx.save();
+        ctx.rotate(this.elapsedTime * (idx % 2 === 0 ? 0.14 : -0.22));
+        ctx.strokeStyle = idx === 1 ? 'rgba(24, 224, 216, 0.22)' : 'rgba(212, 168, 79, 0.22)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([28, 14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.restore();
 
       ctx.restore();
     }
@@ -99,7 +159,20 @@
     if (typeof document === 'undefined') return null;
     const canvas = document.getElementById('game-canvas');
     if (!canvas) return null;
-    const engine = new NautilusEngine({ canvas });
+    const dom = {
+      welcomeScreen: document.getElementById('welcome-screen'),
+      welcomeBestScore: document.getElementById('welcome-best-score'),
+      btnStartMission: document.getElementById('btn-start-mission'),
+      btnStartTutorial: document.getElementById('btn-start-tutorial'),
+    };
+    const engine = new NautilusEngine({ canvas, dom });
+    if (dom.btnStartMission) {
+      dom.btnStartMission.addEventListener('click', () => engine.startNewMission(false));
+    }
+    if (dom.btnStartTutorial) {
+      dom.btnStartTutorial.addEventListener('click', () => engine.startNewMission(true));
+    }
+    engine.syncDomOverlays();
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();
       engine.resize(rect.width || 1280, rect.height || 760, window.devicePixelRatio || 1);
