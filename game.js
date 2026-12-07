@@ -649,11 +649,27 @@
       return true;
     }
 
-    handleKeyDown(key) {
+    handleKeyDown(key, modifiers = {}) {
       const lower = String(key).toLowerCase();
-      if (lower === 'p') {
-        this.togglePause();
-        return true;
+      if (lower === 'p' || key === 'Escape') {
+        if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL || this.state === GAME_STATES.PAUSED) {
+          this.togglePause();
+          return true;
+        }
+      }
+      if (key === 'Enter') {
+        if (this.state === GAME_STATES.WELCOME) {
+          this.startNewMission(false);
+          return true;
+        }
+        if (this.state === GAME_STATES.LEVEL_COMPLETE) {
+          this.advanceToNextLevel();
+          return true;
+        }
+        if (this.state === GAME_STATES.GAME_OVER) {
+          this.restartLevel();
+          return true;
+        }
       }
       if (lower === 'r' && this.state !== GAME_STATES.WELCOME) {
         this.restartLevel();
@@ -665,12 +681,13 @@
       const activeNode = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
       if (!activeNode) return false;
       const profile = this.getFrictionProfile();
+      const baseStep = modifiers.shiftKey ? 2 : 10;
       if (lower === 'a') {
-        AstrolabeSys.rotateActiveRing(this.rig, -10, { frictionMultiplier: profile.rotationMultiplier });
+        AstrolabeSys.rotateActiveRing(this.rig, -baseStep, { frictionMultiplier: profile.rotationMultiplier });
         return true;
       }
       if (lower === 'd') {
-        AstrolabeSys.rotateActiveRing(this.rig, 10, { frictionMultiplier: profile.rotationMultiplier });
+        AstrolabeSys.rotateActiveRing(this.rig, baseStep, { frictionMultiplier: profile.rotationMultiplier });
         return true;
       }
       if (lower === 'i') return this.repositionActiveNode(0, -1);
@@ -716,7 +733,7 @@
           return true;
         }
       }
-      if (key === ' ') {
+      if (key === ' ' || key === 'Enter') {
         const res = AstrolabeSys.confirmNodeAlignment(activeNode);
         if (res.success && !res.alreadyLocked) {
           this.evaluateIncrementalScoring();
@@ -1348,6 +1365,24 @@
       ctx.restore();
     }
 
+    renderControlsStrip(ctx) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(4, 15, 29, 0.8)';
+      ctx.strokeStyle = 'rgba(24, 224, 216, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(24, this.logicalHeight - 36, 840, 24);
+      ctx.strokeRect(24, this.logicalHeight - 36, 840, 24);
+      ctx.fillStyle = '#89bdd1';
+      ctx.font = '500 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        'Keys: [Up/Down] Ring · [A/D] Rotate (Shift=Fine) · [W/S] Ballast · [E] Valve · [Space] Lock · [Left/Right] Node · [I/J/K/L] Move · [F] Friction',
+        34,
+        this.logicalHeight - 20
+      );
+      ctx.restore();
+    }
+
     renderFeedbackEffects(ctx) {
       for (const pulse of this.feedbackPulses) {
         ctx.save();
@@ -1402,6 +1437,7 @@
         if (this.state === GAME_STATES.TUTORIAL) {
           this.renderTutorialGuide(ctx);
         }
+        this.renderControlsStrip(ctx);
         this.renderFeedbackEffects(ctx);
       }
 
@@ -1543,7 +1579,10 @@
       dom.btnPauseMenu.addEventListener('click', () => engine.setState(GAME_STATES.WELCOME));
     }
     window.addEventListener('keydown', (evt) => {
-      if (engine.handleKeyDown(evt.key) && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(evt.key)) {
+      if (
+        engine.handleKeyDown(evt.key, { shiftKey: evt.shiftKey }) &&
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(evt.key)
+      ) {
         evt.preventDefault();
       }
     });

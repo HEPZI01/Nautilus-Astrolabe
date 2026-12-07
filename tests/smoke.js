@@ -221,5 +221,18 @@ suite.test('Multi-node controls select 3rd node via key or pointer hit-test', ({
   assert.strictEqual(engine.rig.activeNodeIndex, 0);
 });
 
+suite.test('Shift+A/D performs fine ring rotation and Escape toggles pause', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  const node = AstrolabeSystem.getActiveNode(engine.rig);
+  const start = node.rings[0].angle;
+  engine.handleKeyDown('d', { shiftKey: true });
+  assert.strictEqual(node.rings[0].angle, AstrolabeSystem.normalizeAngle(start + 1.7));
+  engine.handleKeyDown('Escape');
+  assert.strictEqual(engine.state, GAME_STATES.PAUSED);
+  engine.handleKeyDown('Escape');
+  assert.strictEqual(engine.state, GAME_STATES.PLAYING);
+});
+
 const result = suite.run();
 module.exports = result;
