@@ -467,6 +467,13 @@
         AstrolabeSys.cycleActiveNode(this.rig, 1);
         return true;
       }
+      if (lower === '1' || lower === '2' || lower === '3') {
+        const targetIdx = Number(lower) - 1;
+        if (targetIdx < this.rig.nodes.length) {
+          AstrolabeSys.selectNode(this.rig, targetIdx);
+          return true;
+        }
+      }
       if (key === ' ') {
         const res = AstrolabeSys.confirmNodeAlignment(activeNode);
         if (res.success && !res.alreadyLocked) {
@@ -505,6 +512,13 @@
               this.showStatusBanner(this.starMap.feedback, 'error');
             }
           }
+          return true;
+        }
+      }
+      if (this.rig && AstrolabeSys.findNodeAtPoint) {
+        const hit = AstrolabeSys.findNodeAtPoint(this.rig, logicalX, logicalY);
+        if (hit.node) {
+          AstrolabeSys.selectNode(this.rig, hit.index);
           return true;
         }
       }
@@ -676,6 +690,9 @@
           if (idx === 0) ctx.moveTo(n.x, n.y);
           else ctx.lineTo(n.x, n.y);
         });
+        if (this.rig.nodes.length > 2) {
+          ctx.closePath();
+        }
         ctx.stroke();
         ctx.restore();
       }

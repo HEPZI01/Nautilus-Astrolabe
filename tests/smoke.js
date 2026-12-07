@@ -209,5 +209,17 @@ suite.test('Guided tutorial advances dynamically across ballast, rings, nodes, a
   assert.strictEqual(engine.getTutorialStep().step, 3);
 });
 
+suite.test('Multi-node controls select 3rd node via key or pointer hit-test', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  engine.loadLevel(1);
+  assert.strictEqual(engine.rig.nodes.length, 3);
+  engine.handleKeyDown('3');
+  assert.strictEqual(engine.rig.activeNodeIndex, 2);
+  const firstNode = engine.rig.nodes[0];
+  engine.handlePointerClick(firstNode.x, firstNode.y);
+  assert.strictEqual(engine.rig.activeNodeIndex, 0);
+});
+
 const result = suite.run();
 module.exports = result;

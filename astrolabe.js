@@ -188,6 +188,25 @@
     return rig.nodes.every((n) => Boolean(n.locked));
   }
 
+  function findNodeAtPoint(rig, x, y) {
+    if (!rig || !rig.nodes) return { node: null, index: -1 };
+    for (let i = 0; i < rig.nodes.length; i++) {
+      const node = rig.nodes[i];
+      const dist = Math.hypot(x - node.x, y - node.y);
+      if (dist <= node.radius + 14) {
+        return { node, index: i };
+      }
+    }
+    return { node: null, index: -1 };
+  }
+
+  function moveNode(node, dx, dy, bounds = { minX: 110, maxX: 780, minY: 120, maxY: 640 }) {
+    if (!node) return null;
+    node.x = Math.max(bounds.minX, Math.min(bounds.maxX, node.x + dx));
+    node.y = Math.max(bounds.minY, Math.min(bounds.maxY, node.y + dy));
+    return node;
+  }
+
   return {
     RING_NAMES,
     RING_RATIOS,
@@ -205,6 +224,8 @@
     selectNode,
     cycleActiveNode,
     areAllNodesLocked,
+    findNodeAtPoint,
+    moveNode,
     selectRing,
     rotateRing,
     rotateActiveRing,
