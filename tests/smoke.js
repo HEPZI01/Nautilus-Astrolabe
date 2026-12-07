@@ -53,7 +53,7 @@ suite.test('Ring rotation controls rotate and switch rings via keyboard', ({ ass
   const node = AstrolabeSystem.getActiveNode(engine.rig);
   const startAngle = node.rings[0].angle;
   engine.handleKeyDown('d');
-  assert.strictEqual(node.rings[0].angle, AstrolabeSystem.normalizeAngle(startAngle + 10));
+  assert.strictEqual(node.rings[0].angle, AstrolabeSystem.normalizeAngle(startAngle + 8.5));
   engine.handleKeyDown('ArrowDown');
   assert.strictEqual(node.selectedRingIndex, 1);
 });

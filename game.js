@@ -37,6 +37,30 @@
     GAME_OVER: 'GAME_OVER',
   };
 
+  const FRICTION_STATES = {
+    HIGH: 'HIGH',
+    ZERO: 'ZERO',
+  };
+
+  const FRICTION_PROFILES = {
+    HIGH: {
+      id: 'HIGH',
+      label: 'HIGH FRICTION',
+      moveStep: 22,
+      rotationMultiplier: 0.85,
+      stabilityModifier: 0.12,
+      glideDamping: 0.15,
+    },
+    ZERO: {
+      id: 'ZERO',
+      label: 'ZERO FRICTION',
+      moveStep: 56,
+      rotationMultiplier: 1.65,
+      stabilityModifier: -0.18,
+      glideDamping: 0.9,
+    },
+  };
+
   const STORAGE_KEY = 'nautilus_astrolabe_best_score_v1';
 
   class NautilusEngine {
@@ -58,6 +82,8 @@
       this.currentLevelIndex = 0;
       this.currentLevelName = '1 · Abyssal Observatory';
       this.currentObjective = '';
+      this.frictionSwitchEnabled = false;
+      this.frictionState = FRICTION_STATES.HIGH;
       this.levelDuration = 180;
       this.timeRemaining = 180;
       this.failureReason = '';
@@ -79,6 +105,8 @@
       this.currentLevelIndex = levelIndex;
       this.currentLevelName = cfg.name;
       this.currentObjective = cfg.objective;
+      this.frictionSwitchEnabled = Boolean(cfg.frictionSwitchEnabled);
+      this.frictionState = cfg.initialFriction || FRICTION_STATES.HIGH;
       this.levelDuration = cfg.timeLimit;
       this.timeRemaining = cfg.timeLimit;
       this.rig = AstrolabeSys.createAstrolabeRig(cfg.nodes);
@@ -91,6 +119,18 @@
         AstrolabeSys.evaluateNodeAlignment(node);
       }
       this.computeMissionProgress();
+      return true;
+    }
+
+    getFrictionProfile() {
+      return FRICTION_PROFILES[this.frictionState] || FRICTION_PROFILES.HIGH;
+    }
+
+    repositionActiveNode(dxDir, dyDir) {
+      const node = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
+      if (!node || !AstrolabeSys.moveNode) return false;
+      const profile = this.getFrictionProfile();
+      AstrolabeSys.moveNode(node, dxDir * profile.moveStep, dyDir * profile.moveStep);
       return true;
     }
 
@@ -428,14 +468,19 @@
       }
       const activeNode = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
       if (!activeNode) return false;
+      const profile = this.getFrictionProfile();
       if (lower === 'a') {
-        AstrolabeSys.rotateActiveRing(this.rig, -10);
+        AstrolabeSys.rotateActiveRing(this.rig, -10, { frictionMultiplier: profile.rotationMultiplier });
         return true;
       }
       if (lower === 'd') {
-        AstrolabeSys.rotateActiveRing(this.rig, 10);
+        AstrolabeSys.rotateActiveRing(this.rig, 10, { frictionMultiplier: profile.rotationMultiplier });
         return true;
       }
+      if (lower === 'i') return this.repositionActiveNode(0, -1);
+      if (lower === 'k') return this.repositionActiveNode(0, 1);
+      if (lower === 'j') return this.repositionActiveNode(-1, 0);
+      if (lower === 'l') return this.repositionActiveNode(1, 0);
       if (lower === 'w') {
         const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
         BallastSys.adjustBallast(chamber, 5);
@@ -542,8 +587,10 @@
         if (BallastSys.syncChambersToNodes) {
           BallastSys.syncChambersToNodes(this.ballastSystem, this.rig);
         }
+        const profile = this.getFrictionProfile();
         for (const node of this.rig.nodes) {
-          // Unstable chambers induce slight drift on unlocked rings
+          node.stability = Math.max(0.1, Math.min(1, Number((node.stability + profile.stabilityModifier).toFixed(3))));
+          // Unstable chambers or zero-friction drift induce slight perturbation on unlocked rings
           if (!node.locked && node.stability < 0.65 && (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL)) {
             const drift = (0.65 - node.stability) * 14 * clampedDt;
             const ring = node.rings[node.selectedRingIndex];
@@ -1181,6 +1228,8 @@
 
   return {
     GAME_STATES,
+    FRICTION_STATES,
+    FRICTION_PROFILES,
     NautilusEngine,
     bootstrapBrowser,
   };
