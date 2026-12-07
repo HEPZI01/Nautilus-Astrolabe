@@ -12,6 +12,11 @@
       ? require('./astrolabe.js')
       : (typeof globalThis !== 'undefined' && globalThis.AstrolabeSystem) || {};
 
+  const BallastSys =
+    typeof module === 'object' && module.exports
+      ? require('./ballast.js')
+      : (typeof globalThis !== 'undefined' && globalThis.BallastSystem) || {};
+
   const GAME_STATES = {
     WELCOME: 'WELCOME',
     TUTORIAL: 'TUTORIAL',
@@ -39,8 +44,11 @@
       this.dom = options.dom || null;
       this.environment = this.createEnvironment();
       this.rig = AstrolabeSys.createAstrolabeRig
-        ? AstrolabeSys.createAstrolabeRig([{ id: 'node-1', label: 'Observatory Node I', x: 380, y: 390 }])
+        ? AstrolabeSys.createAstrolabeRig([{ id: 'node-1', label: 'Observatory Node I', x: 380, y: 390, chamberId: 'chamber-1' }])
         : { nodes: [], activeNodeIndex: 0 };
+      this.ballastSystem = BallastSys.createBallastSystem
+        ? BallastSys.createBallastSystem([{ id: 'chamber-1', label: 'Port Ballast', nodeId: 'node-1', ballastLevel: 32, targetBallast: 62 }])
+        : { chambers: [], activeChamberIndex: 0 };
     }
 
     createEnvironment() {
@@ -383,6 +391,43 @@
       ctx.restore();
     }
 
+    renderBallastChambers(ctx) {
+      if (!this.ballastSystem || !this.ballastSystem.chambers) return;
+      this.ballastSystem.chambers.forEach((chamber, idx) => {
+        const node = this.rig.nodes.find((n) => n.id === chamber.nodeId) || this.rig.nodes[idx];
+        const cx = node ? node.x - node.radius - 46 : 160 + idx * 140;
+        const cy = node ? node.y - 68 : 260;
+        const width = 26;
+        const height = 136;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(5, 19, 34, 0.9)';
+        ctx.strokeStyle = chamber.warning ? '#ff5d6c' : chamber.stabilized ? '#4de89f' : '#d4a84f';
+        ctx.lineWidth = 2;
+        ctx.fillRect(cx, cy, width, height);
+        ctx.strokeRect(cx, cy, width, height);
+
+        const fillH = (chamber.ballastLevel / 100) * (height - 4);
+        ctx.fillStyle = chamber.stabilized ? 'rgba(77, 232, 159, 0.72)' : 'rgba(24, 224, 216, 0.65)';
+        ctx.fillRect(cx + 2, cy + height - 2 - fillH, width - 4, fillH);
+
+        // Target marker line
+        const targetY = cy + height - 2 - (chamber.targetBallast / 100) * (height - 4);
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, targetY);
+        ctx.lineTo(cx + width + 5, targetY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#a8d3e4';
+        ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${Math.round(chamber.ballastLevel)}%`, cx + width / 2, cy + height + 14);
+        ctx.restore();
+      });
+    }
+
     render() {
       if (!this.ctx || !this.canvas) return;
       const ctx = this.ctx;
@@ -393,6 +438,7 @@
 
       if (this.state !== GAME_STATES.WELCOME) {
         this.renderAstrolabeRig(ctx);
+        this.renderBallastChambers(ctx);
       }
 
       ctx.strokeStyle = 'rgba(24, 224, 216, 0.16)';

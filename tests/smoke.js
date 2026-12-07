@@ -2,6 +2,7 @@
 
 const { createSuite } = require('./harness.js');
 const AstrolabeSystem = require('../astrolabe.js');
+const BallastSystem = require('../ballast.js');
 const { GAME_STATES, NautilusEngine } = require('../game.js');
 
 const suite = createSuite('Smoke Tests');
@@ -53,6 +54,13 @@ suite.test('Ring rotation controls rotate and switch rings via keyboard', ({ ass
   assert.strictEqual(node.rings[0].angle, AstrolabeSystem.normalizeAngle(startAngle + 10));
   engine.handleKeyDown('ArrowDown');
   assert.strictEqual(node.selectedRingIndex, 1);
+});
+
+suite.test('BallastSystem links chambers to astrolabe nodes', ({ assert }) => {
+  const sys = BallastSystem.createBallastSystem([{ id: 'c1', nodeId: 'n1', ballastLevel: 40, targetBallast: 60 }]);
+  const chamber = BallastSystem.getChamberForNode(sys, { id: 'n1', chamberId: 'c1' });
+  assert.strictEqual(chamber.id, 'c1');
+  assert.strictEqual(chamber.ballastLevel, 40);
 });
 
 const result = suite.run();
