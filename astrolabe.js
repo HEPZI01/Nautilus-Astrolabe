@@ -170,6 +170,24 @@
     return rig.nodes[idx];
   }
 
+  function selectNode(rig, index) {
+    if (!rig || !rig.nodes || rig.nodes.length === 0) return null;
+    const count = rig.nodes.length;
+    const wrapped = ((index % count) + count) % count;
+    rig.activeNodeIndex = wrapped;
+    return rig.nodes[wrapped];
+  }
+
+  function cycleActiveNode(rig, delta = 1) {
+    if (!rig || !rig.nodes || rig.nodes.length === 0) return null;
+    return selectNode(rig, (rig.activeNodeIndex || 0) + delta);
+  }
+
+  function areAllNodesLocked(rig) {
+    if (!rig || !rig.nodes || rig.nodes.length === 0) return false;
+    return rig.nodes.every((n) => Boolean(n.locked));
+  }
+
   return {
     RING_NAMES,
     RING_RATIOS,
@@ -184,6 +202,9 @@
     createAstrolabeNode,
     createAstrolabeRig,
     getActiveNode,
+    selectNode,
+    cycleActiveNode,
+    areAllNodesLocked,
     selectRing,
     rotateRing,
     rotateActiveRing,

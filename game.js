@@ -44,10 +44,16 @@
       this.dom = options.dom || null;
       this.environment = this.createEnvironment();
       this.rig = AstrolabeSys.createAstrolabeRig
-        ? AstrolabeSys.createAstrolabeRig([{ id: 'node-1', label: 'Observatory Node I', x: 380, y: 390, chamberId: 'chamber-1' }])
+        ? AstrolabeSys.createAstrolabeRig([
+            { id: 'node-1', label: 'Observatory West', x: 290, y: 400, chamberId: 'chamber-1' },
+            { id: 'node-2', label: 'Observatory East', x: 650, y: 400, chamberId: 'chamber-2' },
+          ])
         : { nodes: [], activeNodeIndex: 0 };
       this.ballastSystem = BallastSys.createBallastSystem
-        ? BallastSys.createBallastSystem([{ id: 'chamber-1', label: 'Port Ballast', nodeId: 'node-1', ballastLevel: 32, targetBallast: 62 }])
+        ? BallastSys.createBallastSystem([
+            { id: 'chamber-1', label: 'West Ballast', nodeId: 'node-1', ballastLevel: 32, targetBallast: 62 },
+            { id: 'chamber-2', label: 'East Ballast', nodeId: 'node-2', ballastLevel: 76, targetBallast: 44 },
+          ])
         : { chambers: [], activeChamberIndex: 0 };
     }
 
@@ -187,6 +193,14 @@
         AstrolabeSys.selectRing(activeNode, activeNode.selectedRingIndex + 1);
         return true;
       }
+      if (key === 'ArrowLeft') {
+        AstrolabeSys.cycleActiveNode(this.rig, -1);
+        return true;
+      }
+      if (key === 'ArrowRight' || key === 'Tab') {
+        AstrolabeSys.cycleActiveNode(this.rig, 1);
+        return true;
+      }
       if (key === ' ') {
         AstrolabeSys.confirmNodeAlignment(activeNode);
         return true;
@@ -321,6 +335,20 @@
 
     renderAstrolabeRig(ctx) {
       if (!this.rig || !this.rig.nodes) return;
+      // Draw connecting pressurized conduits between nodes
+      if (this.rig.nodes.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(24, 224, 216, 0.25)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        this.rig.nodes.forEach((n, idx) => {
+          if (idx === 0) ctx.moveTo(n.x, n.y);
+          else ctx.lineTo(n.x, n.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
       this.rig.nodes.forEach((node, nodeIdx) => {
         const isActiveNode = nodeIdx === this.rig.activeNodeIndex;
         this.renderAstrolabeNode(ctx, node, isActiveNode);

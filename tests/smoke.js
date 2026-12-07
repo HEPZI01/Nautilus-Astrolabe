@@ -80,5 +80,16 @@ suite.test('Ballast controls adjust level via W/S and toggle valve via E', ({ as
   assert.strictEqual(chamber.ballastLevel, initial);
 });
 
+suite.test('Two-node astrolabe cycles active node via ArrowRight/ArrowLeft', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(false);
+  assert.strictEqual(engine.rig.nodes.length, 2);
+  assert.strictEqual(engine.rig.activeNodeIndex, 0);
+  engine.handleKeyDown('ArrowRight');
+  assert.strictEqual(engine.rig.activeNodeIndex, 1);
+  engine.handleKeyDown('ArrowLeft');
+  assert.strictEqual(engine.rig.activeNodeIndex, 0);
+});
+
 const result = suite.run();
 module.exports = result;
