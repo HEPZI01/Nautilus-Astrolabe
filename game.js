@@ -151,6 +151,42 @@
       return this.missionProgress;
     }
 
+    getTutorialStep() {
+      const node = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
+      const chamber = node && BallastSys.getChamberForNode ? BallastSys.getChamberForNode(this.ballastSystem, node) : null;
+      if (chamber && !chamber.stabilized) {
+        return {
+          step: 1,
+          total: 4,
+          title: 'Step 1/4 · Balance Chamber Ballast',
+          detail: 'Press W / S (or click the ballast gauge) to match the gold target line.',
+        };
+      }
+      if (node && !node.locked) {
+        return {
+          step: 2,
+          total: 4,
+          title: 'Step 2/4 · Align Altitude Rings',
+          detail: 'Use Up/Down to pick a ring, A/D to rotate to cyan notches, then Space to lock.',
+        };
+      }
+      const anyUnlocked = this.rig && this.rig.nodes.some((n) => !n.locked);
+      if (anyUnlocked) {
+        return {
+          step: 3,
+          total: 4,
+          title: 'Step 3/4 · Stabilize Second Rig',
+          detail: 'Press Right Arrow (or click Observatory East) and lock the remaining rig.',
+        };
+      }
+      return {
+        step: 4,
+        total: 4,
+        title: 'Step 4/4 · Star Triangulation Tutorial',
+        detail: 'Click Polaris -> Vega -> Altair on the Star Map to triangulate the target bearing.',
+      };
+    }
+
     getHudSnapshot() {
       const node = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
       const chamber = node && BallastSys.getChamberForNode ? BallastSys.getChamberForNode(this.ballastSystem, node) : null;
@@ -868,6 +904,47 @@
       ctx.restore();
     }
 
+    renderTutorialGuide(ctx) {
+      const guide = this.getTutorialStep();
+      const gx = 890;
+      const gy = 462;
+      const gw = 350;
+      const gh = 112;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 29, 48, 0.92)';
+      ctx.strokeStyle = '#18e0d8';
+      ctx.lineWidth = 2;
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.fillStyle = '#18e0d8';
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`GUIDED TUTORIAL · ${guide.title}`, gx + 12, gy + 24);
+
+      ctx.fillStyle = '#dff4fc';
+      ctx.font = '500 12px "Segoe UI", sans-serif';
+      // Simple word wrap across 2 lines
+      const words = guide.detail.split(' ');
+      let line = '';
+      let lineY = gy + 48;
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (test.length > 46) {
+          ctx.fillText(line, gx + 12, lineY);
+          line = word;
+          lineY += 20;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, gx + 12, lineY);
+      }
+      ctx.restore();
+    }
+
     renderFeedbackEffects(ctx) {
       for (const pulse of this.feedbackPulses) {
         ctx.save();
@@ -915,6 +992,9 @@
         this.renderAstrolabeRig(ctx);
         this.renderBallastChambers(ctx);
         this.renderStarMap(ctx);
+        if (this.state === GAME_STATES.TUTORIAL) {
+          this.renderTutorialGuide(ctx);
+        }
         this.renderFeedbackEffects(ctx);
       }
 

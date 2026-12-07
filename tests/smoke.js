@@ -192,5 +192,22 @@ suite.test('LevelCatalog loads Abyssal Observatory with 2 nodes and relaxed time
   assert.strictEqual(lvl1.timeLimit, 180);
 });
 
+suite.test('Guided tutorial advances dynamically across ballast, rings, nodes, and triangulation', ({ assert }) => {
+  const engine = new NautilusEngine();
+  engine.startNewMission(true);
+  assert.strictEqual(engine.getTutorialStep().step, 1);
+  const node0 = engine.rig.nodes[0];
+  const chamber0 = BallastSystem.getChamberForNode(engine.ballastSystem, node0);
+  BallastSystem.setBallastLevel(chamber0, chamber0.targetBallast);
+  BallastSystem.syncChambersToNodes(engine.ballastSystem, engine.rig);
+  assert.strictEqual(engine.getTutorialStep().step, 2);
+  for (const r of node0.rings) {
+    r.angle = r.targetAngle;
+    AstrolabeSystem.evaluateRingAlignment(r);
+  }
+  AstrolabeSystem.confirmNodeAlignment(node0);
+  assert.strictEqual(engine.getTutorialStep().step, 3);
+});
+
 const result = suite.run();
 module.exports = result;
