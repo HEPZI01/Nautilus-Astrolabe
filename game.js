@@ -622,6 +622,10 @@
       if (this.dom.pausedScreen) {
         this.dom.pausedScreen.classList.toggle('hidden', this.state !== GAME_STATES.PAUSED);
       }
+      if (this.dom.touchDock) {
+        const activePlay = this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.TUTORIAL;
+        this.dom.touchDock.classList.toggle('hidden', !activePlay);
+      }
       this.updateHudDom();
     }
 
@@ -1784,8 +1788,17 @@
       btnPauseResume: document.getElementById('btn-pause-resume'),
       btnPauseRestart: document.getElementById('btn-pause-restart'),
       btnPauseMenu: document.getElementById('btn-pause-menu'),
+      touchDock: document.getElementById('touch-dock'),
     };
     const engine = new NautilusEngine({ canvas, dom });
+    if (dom.touchDock) {
+      dom.touchDock.querySelectorAll('.btn-touch').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-key');
+          if (k !== null) engine.handleKeyDown(k);
+        });
+      });
+    }
     if (dom.btnStartMission) {
       dom.btnStartMission.addEventListener('click', () => engine.startNewMission(false));
     }
