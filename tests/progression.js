@@ -32,10 +32,12 @@ suite.test('Completing Level 1 awards time bonus and concludes sector', ({ asser
   solveCurrentLevel(engine);
   engine.update(0.05);
   assert.ok(engine.score > 1000);
-  assert.ok(
-    engine.state === GAME_STATES.LEVEL_COMPLETE || engine.state === GAME_STATES.VICTORY,
-    `Expected LEVEL_COMPLETE or VICTORY, got ${engine.state}`
-  );
+  assert.strictEqual(engine.state, GAME_STATES.LEVEL_COMPLETE);
+  engine.advanceToNextLevel();
+  assert.strictEqual(engine.state, GAME_STATES.PLAYING);
+  assert.strictEqual(engine.currentLevelIndex, 1);
+  assert.strictEqual(engine.rig.nodes.length, 3);
+  assert.strictEqual(engine.ballastSystem.chambers.length, 3);
 });
 
 suite.test('Timer expiration transitions engine to GAME_OVER', ({ assert }) => {
