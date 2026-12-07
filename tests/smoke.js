@@ -38,6 +38,10 @@ suite.test('AstrolabeSystem creates astrolabe rig with active node', ({ assert }
   const active = AstrolabeSystem.getActiveNode(rig);
   assert.strictEqual(active.id, 'n1');
   assert.strictEqual(active.x, 300);
+  assert.strictEqual(active.rings.length, 3);
+  assert.strictEqual(active.rings[0].name, 'Outer Altitude');
+  assert.strictEqual(active.rings[1].name, 'Middle Altitude');
+  assert.strictEqual(active.rings[2].name, 'Inner Altitude');
 });
 
 const result = suite.run();

@@ -153,6 +153,11 @@
       const clampedDt = Math.min(Math.max(dt, 0), 0.1);
       this.elapsedTime += clampedDt;
       this.updateEnvironment(clampedDt);
+      if (this.rig && AstrolabeSys.updateNodeAnimations) {
+        for (const node of this.rig.nodes) {
+          AstrolabeSys.updateNodeAnimations(node, clampedDt);
+        }
+      }
     }
 
     renderEnvironment(ctx) {
@@ -248,6 +253,105 @@
       }
     }
 
+    renderAstrolabeRig(ctx) {
+      if (!this.rig || !this.rig.nodes) return;
+      this.rig.nodes.forEach((node, nodeIdx) => {
+        const isActiveNode = nodeIdx === this.rig.activeNodeIndex;
+        this.renderAstrolabeNode(ctx, node, isActiveNode);
+      });
+    }
+
+    renderAstrolabeNode(ctx, node, isActiveNode) {
+      ctx.save();
+      ctx.translate(node.x, node.y);
+
+      // Outer aura
+      const aura = ctx.createRadialGradient(0, 0, node.radius * 0.2, 0, 0, node.radius * 1.25);
+      aura.addColorStop(0, node.locked ? 'rgba(77, 232, 159, 0.2)' : 'rgba(24, 224, 216, 0.12)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, node.radius * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Active node pedestal ring
+      if (isActiveNode) {
+        ctx.strokeStyle = 'rgba(24, 224, 216, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, node.radius + 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Three altitude rings
+      node.rings.forEach((ring, idx) => {
+        const r = node.radius * ring.radiusRatio;
+        const isSelectedRing = isActiveNode && node.selectedRingIndex === idx;
+        const ringColor = ring.aligned
+          ? '#4de89f'
+          : isSelectedRing
+          ? '#18e0d8'
+          : '#c99842';
+
+        // Target notch on fixed frame
+        const targetRad = ((ring.targetAngle - 90) * Math.PI) / 180;
+        const tx = Math.cos(targetRad) * (r + 8);
+        const ty = Math.sin(targetRad) * (r + 8);
+        ctx.fillStyle = ring.aligned ? '#4de89f' : '#26f0e8';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brass / glowing ring circle
+        ctx.save();
+        ctx.rotate((ring.displayAngle * Math.PI) / 180);
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = isSelectedRing ? 10 : 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Degree ticks
+        ctx.strokeStyle = 'rgba(8, 22, 36, 0.7)';
+        ctx.lineWidth = 1.4;
+        for (let a = 0; a < 360; a += 30) {
+          const rad = (a * Math.PI) / 180;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(rad) * (r - 4), Math.sin(rad) * (r - 4));
+          ctx.lineTo(Math.cos(rad) * (r + 4), Math.sin(rad) * (r + 4));
+          ctx.stroke();
+        }
+
+        // Pointer needle at top (0 deg in ring local space)
+        ctx.fillStyle = ring.aligned ? '#4de89f' : '#f4cf7a';
+        ctx.beginPath();
+        ctx.moveTo(0, -r - 7);
+        ctx.lineTo(-5, -r + 5);
+        ctx.lineTo(5, -r + 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Center astrolabe core
+      ctx.fillStyle = '#092238';
+      ctx.strokeStyle = node.locked ? '#4de89f' : '#d4a84f';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#d4eef7';
+      ctx.font = '600 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(node.label, 0, node.radius + 34);
+
+      ctx.restore();
+    }
+
     render() {
       if (!this.ctx || !this.canvas) return;
       const ctx = this.ctx;
@@ -255,6 +359,10 @@
       ctx.scale(this.canvas.width / this.logicalWidth, this.canvas.height / this.logicalHeight);
 
       this.renderEnvironment(ctx);
+
+      if (this.state !== GAME_STATES.WELCOME) {
+        this.renderAstrolabeRig(ctx);
+      }
 
       ctx.strokeStyle = 'rgba(24, 224, 216, 0.16)';
       ctx.lineWidth = 2;
