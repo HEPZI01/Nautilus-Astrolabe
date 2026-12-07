@@ -126,6 +126,23 @@
       return FRICTION_PROFILES[this.frictionState] || FRICTION_PROFILES.HIGH;
     }
 
+    toggleFrictionState() {
+      if (!this.frictionSwitchEnabled) {
+        this.showStatusBanner('Friction switch locked in Observatory sector.', 'info', 1.6);
+        return false;
+      }
+      this.frictionState =
+        this.frictionState === FRICTION_STATES.HIGH ? FRICTION_STATES.ZERO : FRICTION_STATES.HIGH;
+      const profile = this.getFrictionProfile();
+      this.showStatusBanner(
+        `Room switched to ${profile.label}: ${
+          this.frictionState === FRICTION_STATES.ZERO ? 'Fast movement, lower stability!' : 'Stable alignment!'
+        }`,
+        'info'
+      );
+      return true;
+    }
+
     repositionActiveNode(dxDir, dyDir) {
       const node = AstrolabeSys.getActiveNode ? AstrolabeSys.getActiveNode(this.rig) : null;
       if (!node || !AstrolabeSys.moveNode) return false;
@@ -481,6 +498,7 @@
       if (lower === 'k') return this.repositionActiveNode(0, 1);
       if (lower === 'j') return this.repositionActiveNode(-1, 0);
       if (lower === 'l') return this.repositionActiveNode(1, 0);
+      if (lower === 'f') return this.toggleFrictionState();
       if (lower === 'w') {
         const chamber = BallastSys.getChamberForNode(this.ballastSystem, activeNode);
         BallastSys.adjustBallast(chamber, 5);
@@ -567,7 +585,14 @@
           return true;
         }
       }
+      if (this.frictionSwitchEnabled && this.isPointInFrictionSwitch(logicalX, logicalY)) {
+        return this.toggleFrictionState();
+      }
       return false;
+    }
+
+    isPointInFrictionSwitch(x, y) {
+      return x >= 890 && x <= 1240 && y >= 462 && y <= 526;
     }
 
     resize(displayWidth, displayHeight, dpr = 1) {
@@ -1009,6 +1034,35 @@
       ctx.restore();
     }
 
+    renderFrictionSwitchPanel(ctx) {
+      const px = 890;
+      const py = 462;
+      const pw = 350;
+      const ph = 64;
+      const isZero = this.frictionState === FRICTION_STATES.ZERO;
+
+      ctx.save();
+      ctx.fillStyle = isZero ? 'rgba(10, 48, 66, 0.92)' : 'rgba(18, 28, 42, 0.92)';
+      ctx.strokeStyle = isZero ? '#26f0e8' : '#d4a84f';
+      ctx.lineWidth = 2;
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeRect(px, py, pw, ph);
+
+      ctx.fillStyle = isZero ? '#26f0e8' : '#d4a84f';
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`CHAMBER STATE: ${this.getFrictionProfile().label}`, px + 14, py + 24);
+
+      ctx.fillStyle = '#cbe7f2';
+      ctx.font = '500 11px "Segoe UI", sans-serif';
+      ctx.fillText(
+        isZero ? 'Fast move (I/J/K/L), lower stability. Click or press [F] to switch.' : 'Controlled alignment. Click or press [F] for Zero Friction.',
+        px + 14,
+        py + 46
+      );
+      ctx.restore();
+    }
+
     renderTutorialGuide(ctx) {
       const guide = this.getTutorialStep();
       const gx = 890;
@@ -1097,6 +1151,9 @@
         this.renderAstrolabeRig(ctx);
         this.renderBallastChambers(ctx);
         this.renderStarMap(ctx);
+        if (this.frictionSwitchEnabled) {
+          this.renderFrictionSwitchPanel(ctx);
+        }
         if (this.state === GAME_STATES.TUTORIAL) {
           this.renderTutorialGuide(ctx);
         }
